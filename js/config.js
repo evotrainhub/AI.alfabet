@@ -19,6 +19,7 @@ window.CONFIG = {
 
   // Cât timp păstrezi adresele de e-mail
   RETENTION: 'până la retragerea acordului sau cel mult 3 ani de la ultima interacțiune',
+  RETENTION_EN: 'until you withdraw your consent, or for at most 3 years after your last interaction',
 
   // Semnătura de pe certificat
   CERT_SIGNATURE: 'EvoTrainHub',
@@ -32,6 +33,7 @@ window.CONFIG = {
   AUTHOR: {
     name: 'Ruxandra Boghian',
     role: 'Conf. univ. dr. habil. la ASE București · consultant AI, fondator EvoTrainHub',
+    role_en: 'Associate Professor, Bucharest University of Economic Studies · AI consultant, founder of EvoTrainHub',
     photo: '',                       // opțional: 'assets/autor.jpg' (pătrată, min. 200×200)
     facebook: 'https://www.facebook.com/ruxandra.dinulescu/',
     linkedin: 'https://www.linkedin.com/in/ruxandra-b-911576b1/'

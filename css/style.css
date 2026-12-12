@@ -712,3 +712,9 @@ body{background:
 .biome .nodes{padding-top:20%}
 .b2 .nodes{padding-top:30%}
 .b5 .nodes,.b6 .nodes{padding-top:50%}
+
+/* buton de limbă RO / EN */
+.lang-btn{margin-left:auto;font:600 13px/1 Lexend,system-ui,sans-serif;letter-spacing:.04em;padding:7px 9px;border-radius:10px;border:2px solid var(--line);background:var(--surface);color:var(--jungle);cursor:pointer;box-shadow:0 3px 0 var(--line)}
+.lang-btn:hover{border-color:var(--leaf)}
+.lang-btn+.stat{margin-left:0}
+@media (max-width:640px){.lang-btn{padding:6px 7px;font-size:12px}}
