@@ -14,6 +14,7 @@ const LINK_APLICATIE = 'https://alfabet.evotrainhub.com/';
 const NUME_EXPEDITOR = 'Ruxandra Boghian, EvoTrainHub';
 const SEMNATURA_NUME = 'Ruxandra Boghian';
 const SEMNATURA_ROL = 'Fondator EvoTrainHub';
+const SEMNATURA_ROL_EN = 'Founder, EvoTrainHub';
 const SITE = 'https://evotrainhub.com';
 const LINK_CURSURI = 'https://evotrainhub.com/cursuri-online';
 
@@ -33,9 +34,11 @@ function doPost(e) {
     if (d.type === 'event') {
       const permise = ['prima_vizita', 'modul_terminat', 'certificat', 'click_cursuri', 'click_training',
                        'click_start', 'ghid_ales', 'lectie_inceputa', 'lectie_terminata', 'chestionar_omis',
-                       'click_instalare', 'click_social'];
+                       'click_instalare', 'click_social', 'limba'];
       if (permise.indexOf(d.name) !== -1) {
-        foaie(ss, 'Evenimente', ['Data', 'Eveniment', 'Detaliu']).appendRow([new Date(), d.name, curat(d.value)]);
+        const sh = foaie(ss, 'Evenimente', ['Data', 'Eveniment', 'Detaliu', 'Limba']);
+        if (!sh.getRange('D1').getValue()) sh.getRange('D1').setValue('Limba');
+        sh.appendRow([new Date(), d.name, curat(d.value), d.lang === 'en' ? 'en' : 'ro']);
       }
     }
 
@@ -47,7 +50,7 @@ function doPost(e) {
       const nou = existente.indexOf(email) === -1;
       sh.appendRow([new Date(), curat(email), d.marketing ? 'DA' : 'NU', curat(d.consentText), curat(d.source)]);
       // adresa e salvată; dacă e-mailul de bun venit nu pleacă, înscrierea rămâne valabilă
-      if (TRIMITE_BUN_VENIT && nou) { try { bunVenit(email); } catch (err) { console.error(err); } }
+      if (TRIMITE_BUN_VENIT && nou) { try { bunVenit(email, d.lang); } catch (err) { console.error(err); } }
       return json(true);
     }
   } catch (err) {
@@ -61,7 +64,8 @@ function doGet() {
   return ContentService.createTextOutput('Serviciul AI Alfabet funcționează.');
 }
 
-function bunVenit(email) {
+function bunVenit(email, lang) {
+  if (lang === 'en') return bunVenitEN(email);
   const html =
     '<div style="font-family:Georgia,\'Times New Roman\',serif;max-width:520px;margin:0 auto;color:#1a1a1a">' +
       '<div style="padding:28px 8px 20px;border-bottom:3px solid #0E6B4F">' +
@@ -94,6 +98,41 @@ function bunVenit(email) {
   });
 }
 
+// Varianta în engleză a e-mailului de bun venit (pentru cei care folosesc aplicația în engleză)
+function bunVenitEN(email) {
+  const link = LINK_APLICATIE + '?lang=en';
+  const html =
+    '<div style="font-family:Georgia,\'Times New Roman\',serif;max-width:520px;margin:0 auto;color:#1a1a1a">' +
+      '<div style="padding:28px 8px 20px;border-bottom:3px solid #0E6B4F">' +
+        '<a href="' + SITE + '" style="font-size:22px;font-weight:bold;color:#0E6B4F;text-decoration:none">EvoTrainHub</a><br>' +
+        '<span style="font-size:12px;letter-spacing:1.5px;color:#5A7568;text-transform:uppercase">Artificial intelligence training and consulting</span>' +
+      '</div>' +
+      '<div style="padding:28px 8px;font-size:15px;line-height:1.65">' +
+        '<p>Hello,</p>' +
+        '<p>Thank you for your interest in the <b>“AI Alfabet”</b> programme. Below is the link to the app, so you can come back at any time to the 7 modules, designed to help you use artificial intelligence correctly and safely at work.</p>' +
+        '<div style="text-align:center;margin:28px 0">' +
+          '<a href="' + link + '" style="background:#0E6B4F;color:#ffffff;text-decoration:none;padding:13px 28px;border-radius:8px;font-size:15px;font-weight:bold;display:inline-block">Continue where you left off</a>' +
+        '</div>' +
+        '<p style="font-size:13px;color:#5A7568">Your progress is saved in the browser you started with, so I recommend using the same device and the same browser next time.</p>' +
+        '<p style="margin-top:28px">If you would like a training programme tailored to your organisation, with practice on situations from your own work, I would be glad to hear from you. Simply reply to this e-mail.</p>' +
+        '<p style="margin-top:22px">Kind regards,</p>' +
+        '<p style="margin-top:26px;margin-bottom:0;font-size:15px;font-weight:bold;color:#0E6B4F">' + SEMNATURA_NUME + '</p>' +
+        '<p style="margin:0;font-size:13px;color:#5A7568">' + SEMNATURA_ROL_EN + '</p>' +
+        '<p style="margin:2px 0 0;font-size:13px"><a href="' + SITE + '" style="color:#0E6B4F;text-decoration:none">evotrainhub.com</a></p>' +
+      '</div>' +
+      '<div style="border-top:1px solid #ddd;padding:16px 8px 0;font-size:11px;color:#999;line-height:1.5">' +
+        'You received this message because you left your address in the “AI Alfabet” app. ' +
+        'If you would like us to delete your address, simply reply to this e-mail.' +
+      '</div>' +
+    '</div>';
+  MailApp.sendEmail({
+    to: email,
+    name: NUME_EXPEDITOR,
+    subject: 'Welcome to the “AI Alfabet” programme — EvoTrainHub',
+    htmlBody: html
+  });
+}
+
 function foaie(ss, nume, antet) {
   let sh = ss.getSheetByName(nume);
   if (!sh) { sh = ss.insertSheet(nume); sh.appendRow(antet); sh.setFrozenRows(1); }
@@ -121,7 +160,8 @@ function json(ok) {
  */
 function creeazaStatistici() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  foaie(ss, 'Evenimente', ['Data', 'Eveniment', 'Detaliu']);
+  const evs = foaie(ss, 'Evenimente', ['Data', 'Eveniment', 'Detaliu', 'Limba']);
+  if (!evs.getRange('D1').getValue()) evs.getRange('D1').setValue('Limba');
   foaie(ss, 'Chestionar', ['Data', 'Sector', 'Domeniu', 'Utilizare AI', 'Interes', 'Sursa']);
   foaie(ss, 'Emailuri', ['Data', 'Email', 'Acord anunturi', 'Text acord', 'Sursa']);
   let sh = ss.getSheetByName('Statistici');
@@ -181,7 +221,15 @@ function creeazaStatistici() {
     ['Site-ul EvoTrainHub', ev('prima_vizita', 'site-evotrainhub'), ev7('prima_vizita', 'site-evotrainhub'), '=COUNTIFS(' + E + 'B:B,"click_start",' + E + 'C:C,"*|site-evotrainhub")'],
     ['Direct (link lipit, e-mail, mesaje, iconița instalată)', ev('prima_vizita', 'direct'), ev7('prima_vizita', 'direct'), '=COUNTIFS(' + E + 'B:B,"click_start",' + E + 'C:C,"*|direct")'],
     ['Alte site-uri', '=COUNTIF(' + E + 'B:B,"prima_vizita")-SUM(B43:B49)-B51', '', ''],
-    ['Fără sursă (vizite de dinainte de 13 noiembrie)', '=COUNTIFS(' + E + 'B:B,"prima_vizita",' + E + 'C:C,"")', '', '']
+    ['Fără sursă (vizite de dinainte de 13 noiembrie)', '=COUNTIFS(' + E + 'B:B,"prima_vizita",' + E + 'C:C,"")', '', ''],
+    ['', '', '', ''],
+    ['Varianta în engleză (din decembrie 2026)', 'Total', 'Ultimele 7 zile', ''],
+    ['Au deschis direct în engleză (prima vizită)', ev('limba', 'en-prima-vizita'), ev7('limba', 'en-prima-vizita'), ''],
+    ['Au trecut din română în engleză (buton EN)', ev('limba', 'en'), ev7('limba', 'en'), ''],
+    ['Au trecut din engleză în română (buton RO)', ev('limba', 'ro'), ev7('limba', 'ro'), ''],
+    ['Lecții terminate în engleză', '=COUNTIFS(' + E + 'B:B,"lectie_terminata",' + E + 'D:D,"en")', '=COUNTIFS(' + E + 'B:B,"lectie_terminata",' + E + 'D:D,"en",' + E + 'A:A,">="&(TODAY()-7))', ''],
+    ['Certificate în engleză', '=COUNTIFS(' + E + 'B:B,"certificat",' + E + 'D:D,"en")', '=COUNTIFS(' + E + 'B:B,"certificat",' + E + 'D:D,"en",' + E + 'A:A,">="&(TODAY()-7))', ''],
+    ['E-mailuri lăsate din varianta în engleză', '=COUNTIF(Emailuri!E:E,"*-en")', '', '']
   ];
   rows = rows.map(r => r.concat(['', '', '', '']).slice(0, 4));
   sh.getRange(1, 1, rows.length, 4).setValues(rows);
@@ -192,6 +240,7 @@ function creeazaStatistici() {
   sh.getRange('A28:C28').setFontWeight('bold');
   sh.getRange('B17:B18').setNumberFormat('0%');
   sh.getRange('A42:D42').setFontWeight('bold');
+  sh.getRange('A53:C53').setFontWeight('bold');
   sh.setColumnWidth(1, 360); sh.setColumnWidths(2, 3, 140);
   sh.setFrozenRows(2);
 }

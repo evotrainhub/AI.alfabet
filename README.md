@@ -82,3 +82,25 @@ apps-script.gs      codul pentru Google Sheets (nu se urcă pe GitHub, se lipeș
 Aplicația e publicată la **https://alfabet.evotrainhub.com/** (înregistrare CNAME `alfabet` → `evotrainhub.github.io` în zona DNS Hostinger; domeniul personalizat e setat în GitHub → Settings → Pages). Adresa veche, `evotrainhub.github.io/AI.alfabet/`, redirecționează automat spre cea nouă.
 
 Nu șterge fișierul `CNAME` din rădăcina repo-ului și nu modifica înregistrarea din Hostinger: fără ele, adresa nouă nu mai funcționează.
+
+## 9. Varianta în engleză
+
+Aplicația are un buton **EN / RO** în bara de sus. Limba se alege astfel: `?lang=en` sau `?lang=ro` în link (se ține minte) → alegerea salvată anterior → limba browserului (cine nu are româna printre limbi primește engleza).
+
+Link de distribuit pentru publicul vorbitor de engleză: **https://alfabet.evotrainhub.com/?lang=en** (merge combinat cu sursa: `?lang=en&src=li`).
+
+Fișiere:
+
+```
+js/lang.js            alege limba, înainte de restul scripturilor
+js/content.en.js      lecțiile în engleză (aceleași id-uri și aceleași răspunsuri ca în content.js)
+js/blog-posts.en.js   articolele în engleză
+```
+
+Textele de interfață sunt în `js/app.js`, sub forma `L('text în română', 'English text')`. Progresul e comun pentru ambele limbi, pentru că lecțiile au aceleași id-uri.
+
+**Când modifici o lecție**, modific-o în ambele fișiere (`content.js` și `content.en.js`): ordinea pașilor, numărul variantelor și indicele răspunsului corect trebuie să rămână identice.
+
+**Statistici.** Foaia „Evenimente” are acum coloana *Limba*, iar „Statistici” are secțiunea *Varianta în engleză*. E-mailul de bun venit pleacă în engleză celor înscriși din varianta în engleză. Ca să intre în vigoare: lipește din nou `apps-script.gs`, publică o *Versiune nouă* și rulează o dată `creeazaStatistici`.
+
+Linkurile spre site-ul EvoTrainHub și spre cursurile online rămân în română.

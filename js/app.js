@@ -1,6 +1,11 @@
 (function () {
 'use strict';
-const C = window.CONFIG, M = window.MODULES, POSTS = window.BLOG_POSTS || [];
+const LANG = window.LANG === 'en' ? 'en' : 'ro', EN = LANG === 'en';
+// L('text în română', 'text in English') – alege după limba activă
+const L = (ro, en) => EN && en != null ? en : ro;
+const C = window.CONFIG, M = EN && window.MODULES_EN ? window.MODULES_EN : window.MODULES;
+const POSTS = (EN && window.BLOG_POSTS_EN ? window.BLOG_POSTS_EN : window.BLOG_POSTS) || [];
+const LOCALE = EN ? 'en-GB' : 'ro-RO';
 const $ = s => document.querySelector(s);
 const app = $('#app'), overlay = $('#overlay');
 
@@ -94,7 +99,7 @@ function detectSource() {
 function cleanUrl() { try { if (location.search) history.replaceState(null, '', location.pathname + location.hash); } catch {} }
 
 // statistici anonime: fără nume, fără e-mail, fără identificator
-function track(name, value) { send({ type: 'event', name, value: value || '', source: 'ai-pas-cu-pas' }); }
+function track(name, value) { send({ type: 'event', name, value: value || '', source: 'ai-pas-cu-pas', lang: LANG }); }
 
 /* ---------------- utilitare UI ---------------- */
 let toastT;
@@ -156,13 +161,14 @@ function say(text, delay, who) {
   const go = () => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g, ' ')); u.lang = 'ro-RO'; u.voice = roVoice; u.pitch = TONE[id][0]; u.rate = TONE[id][1]; speechSynthesis.speak(u); } catch {} };
   if (delay) setTimeout(go, delay); else go();
 }
-const sndBtn = () => `<button class="snd" data-snd aria-pressed="${!S.mute}" aria-label="Sunete și vibrații: ${S.mute ? 'oprite' : 'pornite'}" title="Sunete și vibrații">${S.mute ? I.sndOff : I.sndOn}</button>`;
+const sndLabel = () => L('Sunete și vibrații: ', 'Sounds and vibration: ') + (S.mute ? L('oprite', 'off') : L('pornite', 'on'));
+const sndBtn = () => `<button class="snd" data-snd aria-pressed="${!S.mute}" aria-label="${sndLabel()}" title="${L('Sunete și vibrații', 'Sounds and vibration')}">${S.mute ? I.sndOff : I.sndOn}</button>`;
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-snd]');
   if (t) {
     S.mute = !S.mute; save();
-    document.querySelectorAll('[data-snd]').forEach(b => { b.innerHTML = S.mute ? I.sndOff : I.sndOn; b.setAttribute('aria-pressed', !S.mute); b.setAttribute('aria-label', 'Sunete și vibrații: ' + (S.mute ? 'oprite' : 'pornite')); });
-    toast(S.mute ? 'Sunete și vibrații oprite.' : 'Sunete și vibrații pornite.'); if (S.mute) hush(); else SFX.ok();
+    document.querySelectorAll('[data-snd]').forEach(b => { b.innerHTML = S.mute ? I.sndOff : I.sndOn; b.setAttribute('aria-pressed', !S.mute); b.setAttribute('aria-label', sndLabel()); });
+    toast(S.mute ? L('Sunete și vibrații oprite.', 'Sounds and vibration off.') : L('Sunete și vibrații pornite.', 'Sounds and vibration on.')); if (S.mute) hush(); else SFX.ok();
     return;
   }
   if (e.target.closest && e.target.closest('#overlay .choice, #overlay .chip, #overlay .tile, #overlay .phrase, #overlay .fcard, .av-card')) SFX.tap();
@@ -195,7 +201,33 @@ const VOICE = {
             bad: ['Ups! Și eu am căzut în asta.', 'Nu chiar. Dar așa se explorează.', 'Greșit, dar acum știm drumul.'],
             done: 'Încă o descoperire! Ce urmează?', mod: 'Zonă explorată! Următoarea pare și mai interesantă.' }
 };
-const voice = () => VOICE[myAvatar().id] || VOICE.ana;
+const VOICE_EN = {
+  ana:    { hi: 'I have a thousand questions about AI. Let\'s work them out together!', map: 'I wonder what we\'ll find out today?',
+            ok: ['Aha, so that\'s how it works!', 'Correct! How interesting.', 'Exactly what I was wondering!', 'Well done, you got it!'],
+            bad: ['Hmm, I\'d have said the same.', 'Not quite. Let\'s see why.', 'Good try! Here\'s the catch.'],
+            done: 'One more question answered. Just a few to go!', mod: 'I\'ve learned so much! Can\'t wait for the next zone.' },
+  mihai:  { hi: 'No pointless theory. I\'ll show you what helps you at work tomorrow.', map: 'Five minutes well spent. Shall we?',
+            ok: ['Correct. Moving on!', 'Exactly. Time saved.', 'Ticked off!', 'Quick and right.'],
+            bad: ['No worries. Note it and move on.', 'Close. Here\'s the right answer.', 'A useful mistake: now you know.'],
+            done: 'Lesson done. You\'ll actually use this.', mod: 'Zone finished, no time wasted.' },
+  ioana:  { hi: 'We\'ll take it one step at a time, clear and tidy. Step 1: pick me.', map: 'The next item on the list is waiting.',
+            ok: ['Correct. Ticked off the list.', 'Exactly, point by point.', 'Very neatly reasoned!', 'Correct!'],
+            bad: ['Not quite. Let\'s take it step by step.', 'Close. Here\'s the missing step.', 'We\'ll note it and come back to it.'],
+            done: 'Another lesson ticked off. The list is getting shorter.', mod: 'Zone complete. Everything on the list, ticked.' },
+  radu:   { hi: 'I don\'t take anything on trust, not even what AI says. Let\'s check together.', map: 'Let\'s see if the next lesson holds up.',
+            ok: ['Correct. I checked too.', 'That\'s right, confirmed.', 'Exactly. The proof is below.', 'Well reasoned, you didn\'t get fooled.'],
+            bad: ['Not quite. Good thing we\'re checking.', 'The wording tricked you here.', 'Wrong, but you have every reason to ask why.'],
+            done: 'Lesson double-checked. It holds up.', mod: 'We crossed the zone without taking anything for granted.' },
+  elena:  { hi: 'I\'ve learned a lot in my life. AI is just the next thing. We\'ll take it calmly.', map: 'No rush. One lesson at a time.',
+            ok: ['Very good!', 'Correct, exactly right.', 'Well done, you were paying attention.', 'That\'s right. Congratulations!'],
+            bad: ['Never mind, that\'s how we learn.', 'Not quite. Read the explanation slowly.', 'It happens. What matters is that you know now.'],
+            done: 'One more step taken. Well done!', mod: 'A whole zone completed. I\'m proud of you.' },
+  andrei: { hi: 'I try every new tool. Let\'s see what this one can do!', map: 'What shall we discover today?',
+            ok: ['Yes! Exactly!', 'Correct! Let\'s go deeper.', 'Well done, explorer!', 'That\'s it! Onwards.'],
+            bad: ['Oops! I fell for that one too.', 'Not quite. But that\'s how we explore.', 'Wrong, but now we know the way.'],
+            done: 'Another discovery! What\'s next?', mod: 'Zone explored! The next one looks even better.' }
+};
+const voice = () => (EN ? VOICE_EN : VOICE)[myAvatar().id] || (EN ? VOICE_EN : VOICE).ana;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 /* ---------------- instalare ca aplicație (PWA) ---------------- */
@@ -205,23 +237,31 @@ const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' 
 const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
-window.addEventListener('appinstalled', () => { deferredInstall = null; track('click_instalare', 'instalata'); toast('Aplicația e pe ecranul tău. O găsești ca „AI Alfabet”.'); document.querySelectorAll('[data-install]').forEach(b => b.remove()); });
-const installBtn = cls => standalone() ? '' : `<button class="btn ghost ${cls || ''}" data-install>${I.down}Instalează aplicația</button>`;
+window.addEventListener('appinstalled', () => { deferredInstall = null; track('click_instalare', 'instalata'); toast(L('Aplicația e pe ecranul tău. O găsești ca „AI Alfabet”.', 'The app is on your home screen, as “AI Alfabet”.')); document.querySelectorAll('[data-install]').forEach(b => b.remove()); });
+const installBtn = cls => standalone() ? '' : `<button class="btn ghost ${cls || ''}" data-install>${I.down}${L('Instalează aplicația', 'Install the app')}</button>`;
 const appUrl = () => C.APP_URL || location.href.split('#')[0];
 function copyLink() {
-  const url = appUrl(), ok = () => toast('Linkul a fost copiat.');
-  if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt('Copiază linkul:', url)); else prompt('Copiază linkul:', url);
+  const url = appUrl(), ok = () => toast(L('Linkul a fost copiat.', 'Link copied.'));
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt(L('Copiază linkul:', 'Copy the link:'), url)); else prompt(L('Copiază linkul:', 'Copy the link:'), url);
 }
 function installHelp() {
   const d = $('#ios'); let h;
-  if (inApp) h = `<p>Acum ești în browserul din Facebook, Instagram sau LinkedIn. De aici aplicația nu se poate instala, iar progresul se poate pierde.</p>
+  if (inApp) h = L(`<p>Acum ești în browserul din Facebook, Instagram sau LinkedIn. De aici aplicația nu se poate instala, iar progresul se poate pierde.</p>
     <ol class="steps-list"><li>Apasă pe <b>⋯</b> (sus, în colț).</li><li>Alege <b>„Deschide în browser”</b> (Chrome sau Safari).</li><li>Acolo apasă din nou <b>„Instalează aplicația”</b>.</li></ol>
-    <p><button class="btn ghost small" type="button" id="iosCopy">Copiază linkul aplicației</button></p>`;
-  else if (isIOS) h = `<p>Pe iPhone și iPad, instalarea se face din Safari, în trei pași:</p>
-    <ol class="steps-list"><li>Apasă butonul <b>Partajează</b> (pătratul cu săgeată în sus).</li><li>Derulează și alege <b>„Adaugă pe ecranul principal”</b>.</li><li>Apasă <b>„Adaugă”</b>. Iconița apare lângă celelalte aplicații.</li></ol>`;
-  else h = `<p>Browserul tău nu a oferit instalarea automată. O poți face din meniu:</p>
+    <p><button class="btn ghost small" type="button" id="iosCopy">Copiază linkul aplicației</button></p>`,
+    `<p>You are in the Facebook, Instagram or LinkedIn browser. The app can't be installed from here, and your progress may be lost.</p>
+    <ol class="steps-list"><li>Tap <b>⋯</b> (top corner).</li><li>Choose <b>“Open in browser”</b> (Chrome or Safari).</li><li>There, tap <b>“Install the app”</b> again.</li></ol>
+    <p><button class="btn ghost small" type="button" id="iosCopy">Copy the app link</button></p>`);
+  else if (isIOS) h = L(`<p>Pe iPhone și iPad, instalarea se face din Safari, în trei pași:</p>
+    <ol class="steps-list"><li>Apasă butonul <b>Partajează</b> (pătratul cu săgeată în sus).</li><li>Derulează și alege <b>„Adaugă pe ecranul principal”</b>.</li><li>Apasă <b>„Adaugă”</b>. Iconița apare lângă celelalte aplicații.</li></ol>`,
+    `<p>On iPhone and iPad, you install it from Safari in three steps:</p>
+    <ol class="steps-list"><li>Tap the <b>Share</b> button (the square with an arrow pointing up).</li><li>Scroll and choose <b>“Add to Home Screen”</b>.</li><li>Tap <b>“Add”</b>. The icon appears next to your other apps.</li></ol>`);
+  else h = L(`<p>Browserul tău nu a oferit instalarea automată. O poți face din meniu:</p>
     <ol class="steps-list"><li>Deschide meniul browserului (<b>⋮</b> sau <b>⋯</b>).</li><li>Alege <b>„Instalează aplicația”</b> sau <b>„Adaugă pe ecranul principal”</b>.</li><li>Confirmă. Iconița apare lângă celelalte aplicații.</li></ol>
-    <p class="fine">Merge cel mai bine în Chrome, Edge sau Samsung Internet.</p>`;
+    <p class="fine">Merge cel mai bine în Chrome, Edge sau Samsung Internet.</p>`,
+    `<p>Your browser didn't offer automatic installation. You can do it from the menu:</p>
+    <ol class="steps-list"><li>Open the browser menu (<b>⋮</b> or <b>⋯</b>).</li><li>Choose <b>“Install app”</b> or <b>“Add to Home screen”</b>.</li><li>Confirm. The icon appears next to your other apps.</li></ol>
+    <p class="fine">Works best in Chrome, Edge or Samsung Internet.</p>`);
   $('#iosBody').innerHTML = h;
   const c = $('#iosCopy'); if (c) c.onclick = copyLink;
   $('#iosOk').onclick = () => d.close();
@@ -236,8 +276,8 @@ document.addEventListener('click', e => {
 function initInApp() {
   const b = $('#inapp'); if (!b || !inApp || S.inappOff) return;
   b.hidden = false;
-  b.innerHTML = `<div class="inapp-in"><p><b>Ești în browserul rețelei de socializare.</b> Ca progresul să rămână salvat, apasă <b>⋯</b> și alege „Deschide în browser”.</p>
-    <button class="btn small" type="button" id="inCopy">Copiază linkul</button><button class="x" type="button" id="inX" aria-label="Închide">${I.x}</button></div>`;
+  b.innerHTML = `<div class="inapp-in"><p>${L('<b>Ești în browserul rețelei de socializare.</b> Ca progresul să rămână salvat, apasă <b>⋯</b> și alege „Deschide în browser”.', '<b>You are in a social media browser.</b> To keep your progress saved, tap <b>⋯</b> and choose “Open in browser”.')}</p>
+    <button class="btn small" type="button" id="inCopy">${L('Copiază linkul', 'Copy link')}</button><button class="x" type="button" id="inX" aria-label="${L('Închide', 'Close')}">${I.x}</button></div>`;
   $('#inCopy').onclick = copyLink;
   $('#inX').onclick = () => { b.hidden = true; S.inappOff = true; save(); };
 }
@@ -260,16 +300,16 @@ const soc = (url, kind, label, loc) => url ? `<a class="soc ${kind}" href="${esc
 function authorBox(loc) {
   if (!AU.name) return '';
   const ini = AU.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2);
-  const links = soc(AU.facebook, 'facebook', 'Urmărește pe Facebook', loc) + soc(AU.linkedin, 'linkedin', 'Urmărește pe LinkedIn', loc);
-  return `<aside class="author" aria-label="Autorul aplicației">
+  const links = soc(AU.facebook, 'facebook', L('Urmărește pe Facebook', 'Follow on Facebook'), loc) + soc(AU.linkedin, 'linkedin', L('Urmărește pe LinkedIn', 'Follow on LinkedIn'), loc);
+  return `<aside class="author" aria-label="${L('Autorul aplicației', 'About the author')}">
     ${AU.photo ? `<img class="au-ph" src="${esc(AU.photo)}" alt="">` : `<span class="au-ph au-ini" aria-hidden="true">${esc(ini)}</span>`}
-    <div class="au-t"><small>Aplicație creată de</small><b>${esc(AU.name)}</b><span>${esc(AU.role || '')}</span>
-      <p>Scriu despre AI pe înțelesul tuturor: instrumente noi, exemple din practică, reguli europene.</p>
+    <div class="au-t"><small>${L('Aplicație creată de', 'App created by')}</small><b>${esc(AU.name)}</b><span>${esc(L(AU.role || '', AU.role_en || AU.role || ''))}</span>
+      <p>${L('Scriu despre AI pe înțelesul tuturor: instrumente noi, exemple din practică, reguli europene.', 'I write about AI in plain language: new tools, real-world examples, European rules.')}</p>
       ${links ? `<div class="socs">${links}</div>` : ''}</div></aside>`;
 }
 function initFooter() {
   const f = $('#footSocial'); if (!f) return;
-  f.innerHTML = soc(BS.facebook, 'facebook', 'EvoTrainHub pe Facebook', 'subsol') + soc(BS.linkedin, 'linkedin', 'EvoTrainHub pe LinkedIn', 'subsol');
+  f.innerHTML = soc(BS.facebook, 'facebook', L('EvoTrainHub pe Facebook', 'EvoTrainHub on Facebook'), 'subsol') + soc(BS.linkedin, 'linkedin', L('EvoTrainHub pe LinkedIn', 'EvoTrainHub on LinkedIn'), 'subsol');
 }
 
 function updateStats() {
@@ -319,13 +359,13 @@ function renderHome() {
   app.innerHTML = `
   <section class="hero">
     <div>
-      <h1>Descoperă inteligența artificială, pas cu pas.</h1>
-      <p>O expediție gratuită în 7 etape prin jungla tehnologiei, pentru oricine vrea să folosească AI la muncă, corect și în siguranță. Fără termeni tehnici, cu un ghid care te însoțește la fiecare pas.</p>
+      <h1>${L('Descoperă inteligența artificială, pas cu pas.', 'Discover artificial intelligence, step by step.')}</h1>
+      <p>${L('O expediție gratuită în 7 etape prin jungla tehnologiei, pentru oricine vrea să folosească AI la muncă, corect și în siguranță. Fără termeni tehnici, cu un ghid care te însoțește la fiecare pas.', 'A free, 7-stage expedition through the technology jungle, for anyone who wants to use AI at work, correctly and safely. No technical jargon, and a guide by your side at every step.')}</p>
       <div class="cta">
-        <a class="btn" href="${started ? '#/drum' : '#/ghid'}"${started ? '' : ' data-t="start:acasa"'}>${started ? 'Continuă drumul' : 'Începe gratuit'}</a>
+        <a class="btn" href="${started ? '#/drum' : '#/ghid'}"${started ? '' : ' data-t="start:acasa"'}>${started ? L('Continuă drumul', 'Continue your journey') : L('Începe gratuit', 'Start for free')}</a>
         ${installBtn()}
       </div>
-      <p class="hero-note">Gratuit · fără cont · 5–7 minute pe lecție</p>
+      <p class="hero-note">${L('Gratuit · fără cont · 5–7 minute pe lecție', 'Free · no account · 5–7 minutes per lesson')}</p>
     </div>
     <div class="hero-scene" aria-hidden="true">
       <img class="hs-bg" src="assets/hero.webp" alt="">
@@ -334,35 +374,35 @@ function renderHome() {
       ${Array.from({ length: 8 }, (_, i) => `<i class="ff" style="--i:${i};left:${6 + (i * 37) % 88}%;top:${40 + (i * 23) % 40}%"></i>`).join('')}
     </div>
   </section>
-  <p class="crew-note">Șase ghizi te așteaptă. Alege-l pe cel care îți seamănă și pornește prin cele 7 zone.</p>
+  <p class="crew-note">${L('Șase ghizi te așteaptă. Alege-l pe cel care îți seamănă și pornește prin cele 7 zone.', 'Six guides are waiting. Pick the one most like you and set off through the 7 zones.')}</p>
   <div class="facts">
-    <div class="fact"><b>7 module</b><span>de la „ce este AI” până la AI Act</span></div>
-    <div class="fact"><b>28 de lecții</b><span>de 5–7 minute, cu simulări și exerciții</span></div>
-    <div class="fact"><b>Certificat</b><span>de parcurgere, la final</span></div>
+    <div class="fact"><b>${L('7 module', '7 modules')}</b><span>${L('de la „ce este AI” până la AI Act', 'from “what is AI” to the AI Act')}</span></div>
+    <div class="fact"><b>${L('28 de lecții', '28 lessons')}</b><span>${L('de 5–7 minute, cu simulări și exerciții', 'of 5–7 minutes, with simulations and exercises')}</span></div>
+    <div class="fact"><b>${L('Certificat', 'Certificate')}</b><span>${L('de parcurgere, la final', 'of completion, at the end')}</span></div>
   </div>
-  <h2 class="sec">Ce vei învăța</h2>
+  <h2 class="sec">${L('Ce vei învăța', 'What you\'ll learn')}</h2>
   <div class="mods">
     ${M.map((m, i) => `<div class="mod-card" style="--mc:${m.color}"><span class="thumb">${zoneScene(i, m.color)}<i>${I[m.icon]}</i></span><div><small>${esc(m.zone || '')}</small><b>${i + 1}. ${esc(m.title)}</b><span>${esc(m.subtitle)}</span></div></div>`).join('')}
   </div>
   ${authorBox('acasa')}
   ${ctaBox('acasa')}
-  <div class="share-row"><button class="btn ghost small" id="shareApp">Trimite unui coleg</button></div>`;
+  <div class="share-row"><button class="btn ghost small" id="shareApp">${L('Trimite unui coleg', 'Send to a colleague')}</button></div>`;
   $('#shareApp').onclick = shareApp;
 }
 const COURSES_URL = C.COURSES_URL || C.SITE_URL, CONTACT_URL = C.CONTACT_URL || C.SITE_URL;
 function ctaBox(loc) {
-  return `<div class="cta-box"><h3>Următorul pas</h3>
-  <p>Aplicația acoperă noțiunile de bază. În cursurile EvoTrainHub lucrăm pe situații din activitatea ta, cu feedback direct de la formator. Pentru instituții și companii, construim programe adaptate domeniului și nivelului echipei.</p>
-  <div class="btns"><a class="btn" href="${esc(COURSES_URL)}" target="_blank" rel="noopener" data-t="cursuri:${loc}">Descoperă cursurile AI</a>
-  <a class="btn ghost" href="${esc(CONTACT_URL)}" target="_blank" rel="noopener" data-t="training:${loc}">Solicită un training pentru echipă</a></div></div>`;
+  return `<div class="cta-box"><h3>${L('Următorul pas', 'Your next step')}</h3>
+  <p>${L('Aplicația acoperă noțiunile de bază. În cursurile EvoTrainHub lucrăm pe situații din activitatea ta, cu feedback direct de la formator. Pentru instituții și companii, construim programe adaptate domeniului și nivelului echipei.', 'This app covers the fundamentals. In EvoTrainHub courses we work on situations from your own job, with direct feedback from the trainer. For public institutions and companies, we design programmes tailored to your sector and your team\'s level.')}</p>
+  <div class="btns"><a class="btn" href="${esc(COURSES_URL)}" target="_blank" rel="noopener" data-t="cursuri:${loc}">${L('Descoperă cursurile AI', 'Explore AI courses')}</a>
+  <a class="btn ghost" href="${esc(CONTACT_URL)}" target="_blank" rel="noopener" data-t="training:${loc}">${L('Solicită un training pentru echipă', 'Request training for your team')}</a></div></div>`;
 }
 function shareApp() {
   const url = C.APP_URL || location.href.split('#')[0];
-  const data = { title: C.APP_NAME, text: 'Un curs gratuit și scurt despre AI, pentru începători:', url };
+  const data = { title: C.APP_NAME, text: L('Un curs gratuit și scurt despre AI, pentru începători:', 'A short, free AI course for beginners:'), url };
   if (navigator.share) { navigator.share(data).catch(() => {}); return; }
-  const ok = () => toast('Linkul a fost copiat. Îl poți lipi într-un mesaj.');
-  if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt('Copiază linkul:', url));
-  else prompt('Copiază linkul:', url);
+  const ok = () => toast(L('Linkul a fost copiat. Îl poți lipi într-un mesaj.', 'Link copied. You can paste it into a message.'));
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt(L('Copiază linkul:', 'Copy the link:'), url));
+  else prompt(L('Copiază linkul:', 'Copy the link:'), url);
 }
 
 /* ---------------- chestionar (opțional, după prima lecție) ---------------- */
@@ -372,6 +412,12 @@ const SURVEY = [
   { k: 'level', q: 'Cât de des folosești instrumente AI (ChatGPT, Copilot, Gemini etc.)?', o: ['Niciodată', 'Am încercat de câteva ori', 'Săptămânal', 'Zilnic'] },
   { k: 'goal', q: 'Ce te interesează cel mai mult?', o: ['Să economisesc timp la muncă', 'Să înțeleg riscurile', 'Să-mi ajut echipa sau elevii', 'Sunt curios, vreau să înțeleg'] }
 ];
+const SURVEY_EN = [
+  { q: 'Where do you work?', o: ['Public sector', 'Private sector', 'NGO', 'Academia', 'I\'m a pupil or student', 'Other'] },
+  { q: 'What field do you work in?', o: ['Public administration', 'Education', 'Healthcare', 'Finance and accounting', 'Legal', 'Human resources', 'Sales and marketing', 'IT and technology', 'Manufacturing and industry', 'Other field'] },
+  { q: 'How often do you use AI tools (ChatGPT, Copilot, Gemini, etc.)?', o: ['Never', 'I\'ve tried a few times', 'Weekly', 'Daily'] },
+  { q: 'What interests you most?', o: ['Saving time at work', 'Understanding the risks', 'Helping my team or students', 'I\'m curious, I want to understand'] }
+];
 function renderSurvey() {
   if (S.survey || S.surveySkip) return go('#/drum');
   const ans = {}; let i = 0;
@@ -379,21 +425,21 @@ function renderSurvey() {
     const s = SURVEY[i];
     app.innerHTML = `<section class="survey">
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${i}"><div style="width:${i / SURVEY.length * 100}%"></div></div>
-      <p class="step-count" style="margin-top:22px">Întrebarea ${i + 1} din ${SURVEY.length} · opțional</p>
-      <h2>${esc(s.q)}</h2>
-      ${i === 0 ? '<p class="why">Ai terminat prima lecție! Ne ajuți cu 4 întrebări rapide, fără nume? Durează 20 de secunde și ne ajută să facem materiale potrivite pentru oameni ca tine.</p>' : '<p class="why">Alege varianta cea mai apropiată.</p>'}
+      <p class="step-count" style="margin-top:22px">${L(`Întrebarea ${i + 1} din ${SURVEY.length} · opțional`, `Question ${i + 1} of ${SURVEY.length} · optional`)}</p>
+      <h2>${esc(EN ? SURVEY_EN[i].q : s.q)}</h2>
+      ${i === 0 ? L('<p class="why">Ai terminat prima lecție! Ne ajuți cu 4 întrebări rapide, fără nume? Durează 20 de secunde și ne ajută să facem materiale potrivite pentru oameni ca tine.</p>', '<p class="why">You\'ve finished your first lesson! Could you help us with 4 quick, anonymous questions? It takes 20 seconds and helps us create materials that suit people like you.</p>') : L('<p class="why">Alege varianta cea mai apropiată.</p>', '<p class="why">Choose the closest option.</p>')}
       <div class="choices${s.o.length > 6 ? ' two' : ''}">
-        ${s.o.map((o, j) => `<button class="choice${ans[s.k] === o ? ' sel' : ''}" data-v="${esc(o)}"><span class="k">${j + 1}</span>${esc(o)}</button>`).join('')}
+        ${s.o.map((o, j) => `<button class="choice${ans[s.k] === o ? ' sel' : ''}" data-v="${esc(o)}"><span class="k">${j + 1}</span>${esc(EN ? SURVEY_EN[i].o[j] : o)}</button>`).join('')}
       </div>
-      <div style="display:flex;gap:16px;flex-wrap:wrap">${i > 0 ? '<button class="link" id="back">Înapoi</button>' : ''}<button class="link" id="skip">Sari peste și continuă drumul</button></div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">${i > 0 ? `<button class="link" id="back">${L('Înapoi', 'Back')}</button>` : ''}<button class="link" id="skip">${L('Sari peste și continuă drumul', 'Skip and continue')}</button></div>
     </section>`;
     app.querySelectorAll('.choice').forEach(b => b.onclick = () => {
       ans[s.k] = b.dataset.v; b.classList.add('sel');
       setTimeout(() => {
         if (i < SURVEY.length - 1) { i++; draw(); }
         else {
-          send(Object.assign({ type: 'survey', source: 'ai-pas-cu-pas' }, ans));
-          S.survey = true; save(); go('#/drum'); toast('Mulțumim! Continuăm drumul.');
+          send(Object.assign({ type: 'survey', source: EN ? 'ai-pas-cu-pas-en' : 'ai-pas-cu-pas' }, ans));
+          S.survey = true; save(); go('#/drum'); toast(L('Mulțumim! Continuăm drumul.', 'Thank you! Let\'s carry on.'));
         }
       }, 220);
     });
@@ -407,24 +453,26 @@ function renderSurvey() {
 /* ---------------- alegerea ghidului ---------------- */
 const AV = window.AVATARS;
 const myAvatar = () => AV.find(a => a.id === S.avatar) || AV[0];
+const AV_TAG_EN = { ana: 'Curious, asks lots of questions', mihai: 'Practical, wants to save time', ioana: 'Organised, loves clear lists', radu: 'Sceptical, double-checks everything', elena: 'Experienced, a lifelong learner', andrei: 'An explorer, tries every new tool' };
+const avTag = a => EN ? (AV_TAG_EN[a.id] || a.tag) : a.tag;
 function renderGuidePicker() {
   let pick = S.avatar || null;
   app.innerHTML = `<section class="picker">
-    <h1>Alege-ți ghidul</h1>
-    <p>Te va însoți prin junglă, de la o lecție la alta. Îl poți schimba oricând.</p>
-    <div class="av-grid" role="radiogroup" aria-label="Ghizi">
+    <h1>${L('Alege-ți ghidul', 'Choose your guide')}</h1>
+    <p>${L('Te va însoți prin junglă, de la o lecție la alta. Îl poți schimba oricând.', 'Your guide will walk with you through the jungle, from one lesson to the next. You can change guides at any time.')}</p>
+    <div class="av-grid" role="radiogroup" aria-label="${L('Ghizi', 'Guides')}">
       ${AV.map(a => `<button class="av-card${pick === a.id ? ' sel' : ''}" role="radio" aria-checked="${pick === a.id}" data-id="${a.id}" style="--ac:${a.shirt}">
-        <span class="av-fig idle">${avatarSVG(a)}</span><b>${esc(a.name)}</b><small>${esc(a.tag)}</small></button>`).join('')}
+        <span class="av-fig idle">${avatarSVG(a)}</span><b>${esc(a.name)}</b><small>${esc(avTag(a))}</small></button>`).join('')}
     </div>
-    <p class="av-quote" id="avQ" aria-live="polite">${pick ? `<b>${esc(myAvatar().name)}:</b> „${esc(voice().hi)}”` : 'Atinge un ghid ca să afli cum vorbește.'}</p>
-    <button class="btn" id="avGo" ${pick ? '' : 'disabled'}>Pornim la drum</button>
+    <p class="av-quote" id="avQ" aria-live="polite">${pick ? `<b>${esc(myAvatar().name)}:</b> ${L('„', '“')}${esc(voice().hi)}${L('”', '”')}` : L('Atinge un ghid ca să afli cum vorbește.', 'Tap a guide to hear how they talk.')}</p>
+    <button class="btn" id="avGo" ${pick ? '' : 'disabled'}>${L('Pornim la drum', 'Let\'s set off')}</button>
   </section>`;
   app.querySelectorAll('.av-card').forEach(b => b.onclick = () => {
     pick = b.dataset.id;
     app.querySelectorAll('.av-card').forEach(x => { x.classList.toggle('sel', x === b); x.setAttribute('aria-checked', x === b); });
     $('#avGo').disabled = false;
-    const a = AV.find(x => x.id === pick); $('#avQ').innerHTML = `<b>${esc(a.name)}:</b> „${esc(VOICE[a.id].hi)}”`;
-    say(VOICE[a.id].hi, 0, a.id);
+    const a = AV.find(x => x.id === pick), V = (EN ? VOICE_EN : VOICE)[a.id]; $('#avQ').innerHTML = `<b>${esc(a.name)}:</b> ${L('„', '“')}${esc(V.hi)}”`;
+    if (!EN) say(V.hi, 0, a.id);
   });
   $('#avGo').onclick = () => {
     const first = !S.avatar;
@@ -461,20 +509,20 @@ function renderMap() {
   const doneN = ALL.filter(l => S.done[l.id]).length;
   const cur = ALL.findIndex(l => !S.done[l.id]);
   const me = myAvatar();
-  let html = `<div class="map-head"><div><h1>Drumul tău prin jungla tehnologică</h1><p>${doneN === 0 ? `${esc(me.name)} te așteaptă la prima lecție.` : doneN === ALL.length ? 'Ai străbătut toată jungla. Felicitări!' : `„${esc(voice().map)}”`}</p>
-      <p class="save-note">Progresul se salvează în acest browser. Ca să continui de unde ai rămas, revino de pe același dispozitiv și din același browser.</p>
-      <div class="map-tools"><button class="link small" id="chg">Schimbă ghidul</button>${sndBtn()}${installBtn('small')}</div></div>
-    <div class="overall"><small>${doneN} din ${ALL.length} lecții</small><div class="bar"><div style="width:${doneN / ALL.length * 100}%"></div></div></div></div>
+  let html = `<div class="map-head"><div><h1>${L('Drumul tău prin jungla tehnologică', 'Your path through the technology jungle')}</h1><p>${doneN === 0 ? L(`${esc(me.name)} te așteaptă la prima lecție.`, `${esc(me.name)} is waiting for you at the first lesson.`) : doneN === ALL.length ? L('Ai străbătut toată jungla. Felicitări!', 'You\'ve crossed the whole jungle. Congratulations!') : `${L('„', '“')}${esc(voice().map)}”`}</p>
+      <p class="save-note">${L('Progresul se salvează în acest browser. Ca să continui de unde ai rămas, revino de pe același dispozitiv și din același browser.', 'Your progress is saved in this browser. To pick up where you left off, come back on the same device and in the same browser.')}</p>
+      <div class="map-tools"><button class="link small" id="chg">${L('Schimbă ghidul', 'Change guide')}</button>${sndBtn()}${installBtn('small')}</div></div>
+    <div class="overall"><small>${L(`${doneN} din ${ALL.length} lecții`, `${doneN} of ${ALL.length} lessons`)}</small><div class="bar"><div style="width:${doneN / ALL.length * 100}%"></div></div></div></div>
     <div class="path" id="path"><svg class="trail" id="trail" aria-hidden="true"></svg>`;
   M.forEach((m, mi) => {
     const mDone = m.lessons.filter(l => S.done[l.id]).length;
     const firstIdx = ALL.findIndex(l => l.mi === mi);
     const unitLocked = !isUnlocked(ALL[firstIdx]);
-    html += `<section class="unit biome b${mi}${unitLocked ? ' locked' : ''}" style="--mc:${m.color}" aria-label="Modulul ${mi + 1}: ${esc(m.title)}">
+    html += `<section class="unit biome b${mi}${unitLocked ? ' locked' : ''}" style="--mc:${m.color}" aria-label="${L('Modulul', 'Module')} ${mi + 1}: ${esc(m.title)}">
       <div class="biome-bg" aria-hidden="true"><span class="bb-img" style="background-image:url(assets/path-${mi + 1}.webp)"></span>${unitLocked ? '' : Array.from({ length: 6 }, (_, k) => `<i class="ff" style="--i:${k};left:${6 + (k * 41) % 88}%;top:${22 + (k * 29) % 70}%"></i>`).join('')}</div>
       <div class="deco deco-l">${CTREE(m.color)}</div><div class="deco deco-r">${CTREE(m.color)}</div>
       <div class="scene" aria-hidden="true">${zoneScene(mi, m.color)}</div>
-      <div class="unit-banner"><i>${I[m.icon]}</i><div class="t"><small>Modulul ${mi + 1}: ${esc(m.zone || '')}</small><b>${esc(m.title)}</b></div><span class="p">${mDone}/${m.lessons.length}</span></div>
+      <div class="unit-banner"><i>${I[m.icon]}</i><div class="t"><small>${L('Modulul', 'Module')} ${mi + 1}: ${esc(m.zone || '')}</small><b>${esc(m.title)}</b></div><span class="p">${mDone}/${m.lessons.length}</span></div>
       <div class="nodes">`;
     m.lessons.forEach(l0 => {
       const l = byId(l0.id);
@@ -482,25 +530,25 @@ function renderMap() {
       const icon = st === 'done' ? I.star : st === 'locked' ? I.lock : I.play;
       const k = OFFS[l.idx % OFFS.length];
       html += `<div class="node-wrap ${st}" style="--x:calc(${k} * min(100px, 21vw))">
-        ${st === 'current' ? `<span class="start-tip">${doneN === 0 ? 'Începe aici' : 'Continuă'}</span>` : ''}
-        <button class="node ${st}" data-id="${l.id}" aria-label="Lecția ${l.li + 1}: ${esc(l.title)}${st === 'done' ? ', terminată' : st === 'locked' ? ', blocată' : ''}">${icon}</button>
+        ${st === 'current' ? `<span class="start-tip">${doneN === 0 ? L('Începe aici', 'Start here') : L('Continuă', 'Continue')}</span>` : ''}
+        <button class="node ${st}" data-id="${l.id}" aria-label="${L('Lecția', 'Lesson')} ${l.li + 1}: ${esc(l.title)}${st === 'done' ? L(', terminată', ', completed') : st === 'locked' ? L(', blocată', ', locked') : ''}">${icon}</button>
         <span class="node-label">${esc(l.title)}</span></div>`;
     });
     html += `</div></section>`;
   });
   const fin = allDone();
-  html += `<div class="trophy"><button class="node ${fin ? 'gold' : 'locked'}" id="trophy" aria-label="Certificat${fin ? '' : ', blocat'}">${I.trophy}</button>
-    <p class="node-label">${fin ? 'Descarcă certificatul' : 'Certificatul te așteaptă la capătul junglei'}</p></div>
+  html += `<div class="trophy"><button class="node ${fin ? 'gold' : 'locked'}" id="trophy" aria-label="${L('Certificat', 'Certificate')}${fin ? '' : L(', blocat', ', locked')}">${I.trophy}</button>
+    <p class="node-label">${fin ? L('Descarcă certificatul', 'Download your certificate') : L('Certificatul te așteaptă la capătul junglei', 'Your certificate awaits at the end of the jungle')}</p></div>
     <div class="map-av idle" id="mapAv" aria-hidden="true">${avatarSVG(me)}</div></div>`;
   app.innerHTML = html;
 
   app.querySelectorAll('.node[data-id]').forEach(b => b.onclick = () => {
     const l = byId(b.dataset.id);
-    if (!isUnlocked(l)) return toast('Termină întâi lecția anterioară.');
+    if (!isUnlocked(l)) return toast(L('Termină întâi lecția anterioară.', 'Finish the previous lesson first.'));
     if (needsEmail(l)) return openGate(l.id);
     go('#/lectie/' + l.id);
   });
-  $('#trophy').onclick = () => fin ? go('#/certificat') : toast('Termină toate lecțiile ca să deblochezi certificatul.');
+  $('#trophy').onclick = () => fin ? go('#/certificat') : toast(L('Termină toate lecțiile ca să deblochezi certificatul.', 'Finish all the lessons to unlock your certificate.'));
   $('#chg').onclick = () => go('#/ghid');
 
   const target = fin ? $('#trophy') : app.querySelector(`.node[data-id="${ALL[cur].id}"]`);
@@ -567,15 +615,15 @@ function initGate() {
   $('#gForm').onsubmit = e => {
     e.preventDefault();
     const email = $('#gEmail').value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('#gErr').textContent = 'Verifică adresa de e-mail. Pare incompletă.'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('#gErr').textContent = L('Verifică adresa de e-mail. Pare incompletă.', 'Please check the e-mail address. It looks incomplete.'); return; }
     const mkt = $('#gMkt').checked;
     const btn = $('#gForm').querySelector('button[type=submit]');
-    btn.disabled = true; btn.textContent = 'Se trimite…'; $('#gErr').textContent = '';
-    sendConfirmed({ type: 'email', email, marketing: mkt, consentText: mkt ? $('#gMktTxt').textContent.trim() : '', source: 'ai-pas-cu-pas', hp: $('#gHp').value }).then(ok => {
-      btn.disabled = false; btn.textContent = 'Trimite-mi linkul';
-      if (!ok) { $('#gErr').textContent = 'Nu am putut înregistra adresa. Verifică conexiunea la internet și încearcă din nou.'; return; }
+    btn.disabled = true; btn.textContent = L('Se trimite…', 'Sending…'); $('#gErr').textContent = '';
+    sendConfirmed({ type: 'email', email, marketing: mkt, consentText: mkt ? $('#gMktTxt').textContent.trim() : '', source: EN ? 'ai-pas-cu-pas-en' : 'ai-pas-cu-pas', lang: LANG, hp: $('#gHp').value }).then(ok => {
+      btn.disabled = false; btn.textContent = L('Trimite-mi linkul', 'Send me the link');
+      if (!ok) { $('#gErr').textContent = L('Nu am putut înregistra adresa. Verifică conexiunea la internet și încearcă din nou.', 'We couldn\'t save your address. Check your internet connection and try again.'); return; }
       S.email = true; S.emailAddr = email; if (mkt) S.mkt = true; save(); $('#gate').close();
-      toast('Gata! Îți trimitem linkul pe e-mail.');
+      toast(L('Gata! Îți trimitem linkul pe e-mail.', 'Done! We\'re sending you the link by e-mail.'));
       if (pendingLesson) go('#/lectie/' + pendingLesson); else route();
     });
   };
@@ -588,19 +636,19 @@ function visualHTML(v) {
     if (v.layout === 'rings') {
       const n = v.items.length;
       return `<div class="vis rings-wrap"><div class="rings">${v.items.map((it, i) => `<button class="ring" data-i="${i}" style="--i:${i};--n:${n}"><span>${esc(it.label)}</span></button>`).join('')}</div>
-        <div class="reveal-out" aria-live="polite"><p class="muted">Atinge un cerc.</p></div></div>`;
+        <div class="reveal-out" aria-live="polite"><p class="muted">${L('Atinge un cerc.', 'Tap a circle.')}</p></div></div>`;
     }
     return `<div class="vis reveal ${v.layout || 'grid'}">${v.items.map((it, i) => {
       const m = /^(\d{1,2}:\d{2}) · (.*)$/.exec(it.label || '');
       return `<button class="tile" data-i="${i}">${it.icon ? `<span class="ic">${it.icon}</span>` : ''}${m ? `<span class="time">${m[1]}</span><span class="lb">${esc(m[2])}</span>` : `<span class="lb">${esc(it.label)}</span>`}</button>`;
-    }).join('')}</div><div class="reveal-out" aria-live="polite"><p class="muted">Atinge un element.</p></div>`;
+    }).join('')}</div><div class="reveal-out" aria-live="polite"><p class="muted">${L('Atinge un element.', 'Tap an item.')}</p></div>`;
   }
   if (v.type === 'nextword') {
     return `<div class="vis nextword"><div class="nw-sent" aria-live="polite"><span class="nw-txt">${esc(v.start)}</span><span class="caret"></span></div>
-      <p class="nw-q">Ce cuvânt urmează? Alege una dintre variantele modelului:</p><div class="nw-opts"></div>${v.note ? `<small class="note">${esc(v.note)}</small>` : ''}</div>`;
+      <p class="nw-q">${L('Ce cuvânt urmează? Alege una dintre variantele modelului:', 'What comes next? Pick one of the model\'s options:')}</p><div class="nw-opts"></div>${v.note ? `<small class="note">${esc(v.note)}</small>` : ''}</div>`;
   }
   if (v.type === 'tokens') {
-    return `<div class="vis tokens"><label class="field"><span>Scrie o frază și vezi cum o „taie” modelul</span><input type="text" class="tk-in" maxlength="140" value="${esc(v.text)}"></label>
+    return `<div class="vis tokens"><label class="field"><span>${L('Scrie o frază și vezi cum o „taie” modelul', 'Type a sentence and see how the model “cuts” it up')}</span><input type="text" class="tk-in" maxlength="140" value="${esc(v.text)}"></label>
       <div class="tk-out" aria-live="polite"></div><p class="tk-count"></p>${v.note ? `<small class="note">${esc(v.note)}</small>` : ''}</div>`;
   }
   if (v.type === 'compare') {
@@ -609,7 +657,7 @@ function visualHTML(v) {
   }
   if (v.type === 'steps') {
     return `<div class="vis steps${v.cycle ? ' cycle' : ''}"><div class="st-row">${v.items.map((it, i) => `<div class="st" data-i="${i}"><span class="ic">${it.icon}</span><span class="lb">${esc(it.label)}</span></div>${i < v.items.length - 1 ? '<span class="arr">›</span>' : v.cycle ? '<span class="arr loop">↺</span>' : ''}`).join('')}</div>
-      <div class="reveal-out" aria-live="polite"><p class="muted">Apasă „Pasul următor”.</p></div><button class="btn small ghost" type="button" id="stNext">Pasul următor</button></div>`;
+      <div class="reveal-out" aria-live="polite"><p class="muted">${L('Apasă „Pasul următor”.', 'Tap “Next step”.')}</p></div><button class="btn small ghost" type="button" id="stNext">${L('Pasul următor', 'Next step')}</button></div>`;
   }
   if (v.type === 'slider') {
     return `<div class="vis slider"><label for="sl"><b>${esc(v.label)}</b></label>
@@ -642,7 +690,7 @@ function wireVisual(v, root) {
       root.querySelectorAll('.st').forEach((x, i) => { x.classList.toggle('on', i === k); if (i <= k) x.classList.add('seen'); });
       const it = v.items[k];
       out.innerHTML = `<p class="pop"><b>${it.icon} ${k + 1}. ${esc(it.label)}</b><br>${esc(it.text)}</p>`;
-      root.querySelector('#stNext').textContent = k === v.items.length - 1 ? (v.cycle ? 'Încă o tură' : 'De la capăt') : 'Pasul următor';
+      root.querySelector('#stNext').textContent = k === v.items.length - 1 ? (v.cycle ? L('Încă o tură', 'Another round') : L('De la capăt', 'Start over')) : L('Pasul următor', 'Next step');
     };
   }
   if (v.type === 'nextword') {
@@ -650,9 +698,9 @@ function wireVisual(v, root) {
     const showOpts = () => {
       if (k >= v.steps.length) {
         txt.textContent += v.end || '';
-        q.textContent = 'Fraza e gata. Așa construiește un chatbot orice răspuns, cuvânt cu cuvânt.';
-        box.innerHTML = '<button type="button" class="btn small ghost nw-reset">Încă o dată</button>';
-        box.querySelector('.nw-reset').onclick = () => { k = 0; txt.textContent = v.start; q.textContent = 'Ce cuvânt urmează? Alege una dintre variantele modelului:'; showOpts(); };
+        q.textContent = L('Fraza e gata. Așa construiește un chatbot orice răspuns, cuvânt cu cuvânt.', 'The sentence is done. This is how a chatbot builds every answer, word by word.');
+        box.innerHTML = `<button type="button" class="btn small ghost nw-reset">${L('Încă o dată', 'Once more')}</button>`;
+        box.querySelector('.nw-reset').onclick = () => { k = 0; txt.textContent = v.start; q.textContent = L('Ce cuvânt urmează? Alege una dintre variantele modelului:', 'What comes next? Pick one of the model\'s options:'); showOpts(); };
         return;
       }
       box.innerHTML = v.steps[k].map(o => `<button type="button" class="nw-opt" data-w="${esc(o.w)}"><span class="nw-bar" style="width:${o.p}%"></span><span class="nw-w">${esc(o.w)}</span><span class="nw-p">${o.p}%</span></button>`).join('');
@@ -677,13 +725,13 @@ function wireVisual(v, root) {
       const t = cut(inp.value);
       out.innerHTML = t.map((x, i) => `<span class="tk c${i % 5}">${esc(x.replace(/ /g, '\u00a0'))}</span>`).join('');
       const words = (inp.value.match(/[^\s]+/g) || []).length;
-      cnt.textContent = `${words} ${words === 1 ? 'cuvânt' : 'cuvinte'}, ${t.length} tokeni`;
+      cnt.textContent = L(`${words} ${words === 1 ? 'cuvânt' : 'cuvinte'}, ${t.length} tokeni`, `${words} ${words === 1 ? 'word' : 'words'}, ${t.length} tokens`);
     };
     inp.oninput = upd; upd();
   }
   if (v.type === 'slider') {
     const sl = root.querySelector('#sl');
-    const upd = () => { const s = v.stops[+sl.value]; root.querySelector('#slBar').style.width = s.bar + '%'; root.querySelector('#slBar').style.setProperty('--p', s.bar); root.querySelector('#slVal').textContent = (v.barLabel || 'Precizie') + ': ' + s.bar + '%'; root.querySelector('#slCap').textContent = s.caption; };
+    const upd = () => { const s = v.stops[+sl.value]; root.querySelector('#slBar').style.width = s.bar + '%'; root.querySelector('#slBar').style.setProperty('--p', s.bar); root.querySelector('#slVal').textContent = (v.barLabel || L('Precizie', 'Accuracy')) + ': ' + s.bar + '%'; root.querySelector('#slCap').textContent = s.caption; };
     sl.oninput = upd; upd();
   }
   if (v.type === 'toggle') {
@@ -710,43 +758,44 @@ function wireVisual(v, root) {
 
 /* ---------------- lecția ---------------- */
 const PHASE = t => t === 'info' ? 0 : t === 'recap' ? 2 : 1;
-const KINDS = { mcq: 'Alege răspunsul', tf: 'Adevăr sau mit?', order: 'Pune în ordine', match: 'Potrivește perechile', spot: 'Găsește în text', sort: 'Sortează', flip: 'Întoarce cartonașele' };
+const KINDS = EN ? { mcq: 'Choose the answer', tf: 'Fact or myth?', order: 'Put in order', match: 'Match the pairs', spot: 'Find it in the text', sort: 'Sort', flip: 'Flip the cards' }
+  : { mcq: 'Alege răspunsul', tf: 'Adevăr sau mit?', order: 'Pune în ordine', match: 'Potrivește perechile', spot: 'Găsește în text', sort: 'Sortează', flip: 'Întoarce cartonașele' };
 function openLesson(id) {
-  const L = byId(id);
-  if (!L) return go('#/drum');
+  const Lz = byId(id);
+  if (!Lz) return go('#/drum');
   if (!S.avatar) return go('#/ghid');
-  if (!isUnlocked(L)) { go('#/drum'); return toast('Termină întâi lecția anterioară.'); }
-  if (needsEmail(L)) { go('#/drum'); return setTimeout(() => openGate(L.id), 50); }
+  if (!isUnlocked(Lz)) { go('#/drum'); return toast(EN ? 'Finish the previous lesson first.' : 'Termină întâi lecția anterioară.'); }
+  if (needsEmail(Lz)) { go('#/drum'); return setTimeout(() => openGate(Lz.id), 50); }
   if (!S.opened) S.opened = {};
-  if (!S.opened[L.id] && !S.done[L.id]) { S.opened[L.id] = true; save(); track('lectie_inceputa', L.id); }
+  if (!S.opened[Lz.id] && !S.done[Lz.id]) { S.opened[Lz.id] = true; save(); track('lectie_inceputa', Lz.id); }
   if (!app.querySelector('.path')) renderMap();
   document.body.style.overflow = 'hidden'; $('#toast').classList.remove('show');
   const me = myAvatar();
-  const hasRecap = L.steps.some(s => s.t === 'recap');
+  const hasRecap = Lz.steps.some(s => s.t === 'recap');
 
-  const queue = L.steps.map(s => ({ s, tries: 0 }));
+  const queue = Lz.steps.map(s => ({ s, tries: 0 }));
   let pos = 0, mistakes = 0, firstTry = 0, graded = 0;
   let sel = null, checked = false, orderAns = [], matchLeft = null, matchDone = 0, matchErr = false, spotSel = new Set(), flipped = new Set();
 
-  overlay.innerHTML = `<div class="lesson" role="dialog" aria-modal="true" aria-label="${esc(L.title)}" style="--mc:${L.m.color};--zi:url(assets/zone-${L.mi + 1}.webp)">
-    <div class="l-top"><button class="x" id="lx" aria-label="Închide lecția">${I.x}</button><div class="bar"><div id="lbar" style="width:0"></div></div>${sndBtn()}</div>
-    <div class="phases" id="phases">${['Descoperă', 'Exersează', 'Pe scurt'].map((p, i) => (i === 2 && !hasRecap) ? '' : `<span data-p="${i}">${p}</span>`).join('')}</div>
+  overlay.innerHTML = `<div class="lesson" role="dialog" aria-modal="true" aria-label="${esc(Lz.title)}" style="--mc:${Lz.m.color};--zi:url(assets/zone-${Lz.mi + 1}.webp)">
+    <div class="l-top"><button class="x" id="lx" aria-label="${L('Închide lecția', 'Close lesson')}">${I.x}</button><div class="bar"><div id="lbar" style="width:0"></div></div>${sndBtn()}</div>
+    <div class="phases" id="phases">${(EN ? ['Discover', 'Practise', 'In short'] : ['Descoperă', 'Exersează', 'Pe scurt']).map((p, i) => (i === 2 && !hasRecap) ? '' : `<span data-p="${i}">${p}</span>`).join('')}</div>
     <div class="l-body" id="lbody"></div>
     <div class="l-foot" id="lfoot"></div></div>`;
-  $('#lx').onclick = () => { if (pos === 0 || confirm('Ieși din lecție? Vei relua lecția de la început.')) go('#/drum'); };
+  $('#lx').onclick = () => { if (pos === 0 || confirm(L('Ieși din lecție? Vei relua lecția de la început.', 'Leave the lesson? You\'ll start it again from the beginning.'))) go('#/drum'); };
   const body = $('#lbody'), foot = $('#lfoot');
 
   function footer(state, fb, label) {
     foot.className = 'l-foot' + (state === 'good' ? ' good' : state === 'bad' ? ' bad' : '');
     const left = fb ? `<div class="fb" role="status"><b>${state === 'good' ? I.check : I.x}${esc(fb.title)}</b>${fb.text ? `<p>${fb.text}</p>` : ''}</div>` : `<div class="fb">${label && label.hint ? `<p>${label.hint}</p>` : ''}</div>`;
-    const txt = state === 'check' ? 'Verifică' : (label && label.text) || 'Continuă';
+    const txt = state === 'check' ? L('Verifică', 'Check') : (label && label.text) || L('Continuă', 'Continue');
     const cls = state === 'good' ? 'ok' : state === 'bad' ? 'bad' : '';
     foot.innerHTML = `<div class="in">${left}<button class="btn ${cls}" id="lgo">${txt}</button></div>`;
     $('#lgo').disabled = state === 'check' ? !canCheck() : (state === 'wait');
     $('#lgo').onclick = state === 'check' ? check : next;
     const one = state === 'check' && queue[pos] && (queue[pos].s.t === 'mcq' || queue[pos].s.t === 'tf');
     $('#lgo').hidden = one;
-    if (one) foot.querySelector('.fb').innerHTML = '<p class="tap-hint">Atinge răspunsul tău.</p>';
+    if (one) foot.querySelector('.fb').innerHTML = `<p class="tap-hint">${L('Atinge răspunsul tău.', 'Tap your answer.')}</p>`;
   }
   function canCheck() {
     const st = queue[pos].s;
@@ -764,19 +813,19 @@ function openLesson(id) {
     const ph = PHASE(st.t);
     $('#phases').querySelectorAll('span').forEach(s => { const p = +s.dataset.p; s.className = p < ph ? 'past' : p === ph ? 'now' : ''; });
     let h = `<div class="l-in">`;
-    if (st.t !== 'info' && st.t !== 'recap') h += `<p class="kind">${KINDS[st.t]}${queue[pos].tries ? '<span class="again">A doua încercare</span>' : ''}</p>`;
+    if (st.t !== 'info' && st.t !== 'recap') h += `<p class="kind">${KINDS[st.t]}${queue[pos].tries ? `<span class="again">${L('A doua încercare', 'Second try')}</span>` : ''}</p>`;
     if (st.t === 'info') {
-      if (st.guide) say(st.guide, 250);
+      if (st.guide && !EN) say(st.guide, 250);
       if (st.guide) h += `<div class="guide"><span class="g-av">${avatarSVG(me, { head: true })}</span><p><b>${esc(me.name)}:</b> ${esc(st.guide)}</p></div>`;
       h += `<h2>${esc(st.title)}</h2><div class="info-card">${st.body}</div>${visualHTML(st.visual)}`;
     } else if (st.t === 'recap') {
-      h += `<div class="recap"><span class="r-av idle">${avatarSVG(me)}</span><div><h2>Pe scurt</h2><ul>${st.points.map((p, i) => `<li style="--d:${i}">${I.check}<span>${esc(p)}</span></li>`).join('')}</ul></div></div>`;
+      h += `<div class="recap"><span class="r-av idle">${avatarSVG(me)}</span><div><h2>${L('Pe scurt', 'In short')}</h2><ul>${st.points.map((p, i) => `<li style="--d:${i}">${I.check}<span>${esc(p)}</span></li>`).join('')}</ul></div></div>`;
     } else if (st.t === 'mcq') {
       h += `<h2>${esc(st.q)}</h2>`;
       if (st.context) h += `<div class="ctx"><small>${esc(st.context.label)}</small><p>${esc(st.context.text)}</p></div>`;
       h += `<div class="choices">${st.options.map((o, i) => `<button class="choice" data-i="${i}"><span class="k">${i + 1}</span><span>${esc(o)}</span></button>`).join('')}</div>`;
     } else if (st.t === 'tf') {
-      h += `<h2>${esc(st.q)}</h2><div class="tf"><button class="choice" data-i="1">${I.thumb}Adevărat</button><button class="choice" data-i="0">${I.no}Mit</button></div>`;
+      h += `<h2>${esc(st.q)}</h2><div class="tf"><button class="choice" data-i="1">${I.thumb}${L('Adevărat', 'Fact')}</button><button class="choice" data-i="0">${I.no}${L('Mit', 'Myth')}</button></div>`;
     } else if (st.t === 'order') {
       const items = shuffle(st.items.map((t, i) => ({ t, i })));
       h += `<h2>${esc(st.q)}</h2><div class="answer-line" id="oline"></div><div class="bank">${items.map(o => `<button class="chip" data-i="${o.i}">${esc(o.t)}</button>`).join('')}</div>`;
@@ -791,22 +840,22 @@ function openLesson(id) {
       h += `<h2>${esc(st.q)}</h2><div class="sort"><div class="sort-card" id="sCard" aria-live="polite"></div><p class="sort-count" id="sCount"></p>
         <div class="buckets${st.buckets.length > 2 ? ' four' : ''}">${st.buckets.map((b, i) => `<button class="bucket" data-b="${i}"><span>${esc(b)}</span><span class="cnt" id="bc${i}">0</span></button>`).join('')}</div></div>`;
     } else if (st.t === 'flip') {
-      h += `<h2>${esc(st.q)}</h2><div class="flips">${st.cards.map((c, i) => `<button class="flip" data-i="${i}" aria-label="${esc(c.front)}. Atinge ca să întorci."><span class="fi"><span class="ff">${esc(c.front)}</span><span class="fb2 ${c.tag === 'Mit' ? 'myth' : 'fact'}"><b>${esc(c.tag)}</b>${esc(c.back)}</span></span></button>`).join('')}</div>`;
+      h += `<h2>${esc(st.q)}</h2><div class="flips">${st.cards.map((c, i) => `<button class="flip" data-i="${i}" aria-label="${esc(c.front)}. ${L('Atinge ca să întorci.', 'Tap to flip.')}"><span class="fi"><span class="ff">${esc(c.front)}</span><span class="fb2 ${c.tag === 'Mit' || c.tag === 'Myth' ? 'myth' : 'fact'}"><b>${esc(c.tag)}</b>${esc(c.back)}</span></span></button>`).join('')}</div>`;
     }
     body.innerHTML = h + '</div>'; body.scrollTop = 0;
 
     if (st.t === 'info') { foot.dataset.mode = 'info'; footer('info'); wireVisual(st.visual, body); return; }
-    if (st.t === 'recap') { foot.dataset.mode = 'info'; footer('info', null, { text: 'Termină lecția' }); return; }
+    if (st.t === 'recap') { foot.dataset.mode = 'info'; footer('info', null, { text: L('Termină lecția', 'Finish the lesson') }); return; }
     if (st.t === 'flip') {
-      foot.dataset.mode = 'wait'; footer('wait', null, { hint: 'Atinge fiecare cartonaș ca să vezi răspunsul.' });
+      foot.dataset.mode = 'wait'; footer('wait', null, { hint: L('Atinge fiecare cartonaș ca să vezi răspunsul.', 'Tap each card to see the answer.') });
       body.querySelectorAll('.flip').forEach(b => b.onclick = () => {
         b.classList.add('on'); flipped.add(b.dataset.i);
-        if (flipped.size === st.cards.length) { foot.dataset.mode = 'info'; footer('good', { title: 'Le-ai întors pe toate!', text: '' }); }
+        if (flipped.size === st.cards.length) { foot.dataset.mode = 'info'; footer('good', { title: L('Le-ai întors pe toate!', 'You\'ve flipped them all!'), text: '' }); }
       });
       return;
     }
     if (st.t === 'match') {
-      foot.dataset.mode = 'wait'; footer('wait', null, { hint: 'Atinge un element din stânga, apoi perechea lui din dreapta.' });
+      foot.dataset.mode = 'wait'; footer('wait', null, { hint: L('Atinge un element din stânga, apoi perechea lui din dreapta.', 'Tap an item on the left, then its match on the right.') });
       body.querySelectorAll('.match .chip').forEach(b => b.onclick = () => {
         if (b.dataset.side === 'l') { body.querySelectorAll('[data-side="l"]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); matchLeft = b; return; }
         if (!matchLeft) { b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 350); return; }
@@ -814,7 +863,7 @@ function openLesson(id) {
           matchLeft.classList.remove('sel'); matchLeft.classList.add('good'); b.classList.add('good'); matchLeft = null; matchDone++; SFX.pop();
           if (matchDone === st.pairs.length) {
             checked = true; graded++; if (!matchErr && !queue[pos].tries) firstTry++;
-            foot.dataset.mode = 'info'; footer('good', { title: matchErr ? 'Gata, toate perechile!' : 'Perfect!', text: esc(st.explain || '') });
+            foot.dataset.mode = 'info'; footer('good', { title: matchErr ? L('Gata, toate perechile!', 'Done, all pairs matched!') : L('Perfect!', 'Perfect!'), text: esc(st.explain || '') });
           }
         } else {
           matchErr = true; mistakes++; SFX.bad();
@@ -825,11 +874,11 @@ function openLesson(id) {
       return;
     }
     if (st.t === 'sort') {
-      foot.dataset.mode = 'wait'; footer('wait', null, { hint: 'Alege categoria pentru fiecare cartonaș.' });
+      foot.dataset.mode = 'wait'; footer('wait', null, { hint: L('Alege categoria pentru fiecare cartonaș.', 'Choose the category for each card.') });
       const items = shuffle(st.items); let k = 0, errs = 0; const cnt = st.buckets.map(() => 0);
       const showCard = () => {
         $('#sCard').className = 'sort-card pop'; $('#sCard').textContent = items[k].text;
-        $('#sCount').textContent = `${k + 1} din ${items.length}`;
+        $('#sCount').textContent = L(`${k + 1} din ${items.length}`, `${k + 1} of ${items.length}`);
       };
       showCard();
       body.querySelectorAll('.bucket').forEach(b => b.onclick = () => {
@@ -837,7 +886,7 @@ function openLesson(id) {
         const it = items[k], ok = +b.dataset.b === it.b;
         const card = $('#sCard');
         if (ok) { cnt[it.b]++; $('#bc' + it.b).textContent = cnt[it.b]; card.className = 'sort-card good'; SFX.pop(); }
-        else { errs++; mistakes++; SFX.bad(); cnt[it.b]++; $('#bc' + it.b).textContent = cnt[it.b]; card.className = 'sort-card wrong'; card.innerHTML = `${esc(it.text)}<small>Locul corect: ${esc(st.buckets[it.b])}</small>`; }
+        else { errs++; mistakes++; SFX.bad(); cnt[it.b]++; $('#bc' + it.b).textContent = cnt[it.b]; card.className = 'sort-card wrong'; card.innerHTML = `${esc(it.text)}<small>${L('Locul corect', 'Correct place')}: ${esc(st.buckets[it.b])}</small>`; }
         body.querySelectorAll('.bucket').forEach(x => x.disabled = true);
         setTimeout(() => {
           body.querySelectorAll('.bucket').forEach(x => x.disabled = false);
@@ -845,9 +894,9 @@ function openLesson(id) {
           if (k < items.length) showCard();
           else {
             checked = true; graded++; if (!errs && !queue[pos].tries) firstTry++;
-            card.className = 'sort-card done'; card.textContent = errs ? `Gata! ${items.length - errs} din ${items.length} din prima.` : 'Toate la locul lor!';
+            card.className = 'sort-card done'; card.textContent = errs ? L(`Gata! ${items.length - errs} din ${items.length} din prima.`, `Done! ${items.length - errs} of ${items.length} right first time.`) : L('Toate la locul lor!', 'All in the right place!');
             $('#sCount').textContent = '';
-            foot.dataset.mode = 'info'; footer(errs ? 'bad' : 'good', { title: errs ? 'Aproape!' : 'Perfect!', text: esc(st.explain || '') });
+            foot.dataset.mode = 'info'; footer(errs ? 'bad' : 'good', { title: errs ? L('Aproape!', 'Almost!') : L('Perfect!', 'Perfect!'), text: esc(st.explain || '') });
           }
         }, ok ? 550 : 1500);
       });
@@ -890,7 +939,7 @@ function openLesson(id) {
     checked = true; graded++; foot.dataset.mode = 'info';
     let ok, correctText = '', custom = '';
     if (st.t === 'mcq') { ok = sel === st.answer; correctText = st.options[st.answer]; if (st.feedback) custom = st.feedback[sel]; }
-    if (st.t === 'tf') { ok = (sel === 1) === st.answer; correctText = st.answer ? 'Adevărat' : 'Mit'; }
+    if (st.t === 'tf') { ok = (sel === 1) === st.answer; correctText = st.answer ? L('Adevărat', 'Fact') : L('Mit', 'Myth'); }
     if (st.t === 'order') { ok = orderAns.every((v, k) => v === k); correctText = st.items.map((t, k) => (k + 1) + '. ' + esc(t)).join('<br>'); }
     if (st.t === 'spot') {
       const hits = new Set(); let k = 0; st.segments.forEach(sg => { if (typeof sg !== 'string') { if (sg.hit) hits.add(String(k)); k++; } });
@@ -906,25 +955,25 @@ function openLesson(id) {
     }
     if (ok) {
       if (!queue[pos].tries) firstTry++;
-      SFX.ok(); const okT = pick(voice().ok); say(okT, 550);
+      SFX.ok(); const okT = pick(voice().ok); if (!EN) say(okT, 550);
       footer('good', { title: okT, text: [custom, st.explain].filter(Boolean).map(t => esc(t)).join('<br><br>') });
     } else {
       mistakes++; SFX.bad();
       const again = queue[pos].tries < 2;
       if (again) queue.push({ s: st, tries: queue[pos].tries + 1 });
       let ans = '';
-      if (st.t === 'order') ans = `<strong style="display:block;margin-top:4px">Ordinea corectă:</strong>${correctText}`;
-      else if (st.t === 'spot') ans = 'Cele marcate cu verde punctat îți scăpaseră.';
-      else ans = `Răspuns corect: <strong>${esc(correctText)}</strong>`;
-      const badT = pick(voice().bad); say(badT, 650);
-      footer('bad', { title: badT, text: (custom ? esc(custom) + '<br>' : '') + ans + (st.explain ? '<br><br>' + esc(st.explain) : '') + (again ? '<br><i>Revenim la întrebare la final.</i>' : '') });
+      if (st.t === 'order') ans = `<strong style="display:block;margin-top:4px">${L('Ordinea corectă:', 'Correct order:')}</strong>${correctText}`;
+      else if (st.t === 'spot') ans = L('Cele marcate cu verde punctat îți scăpaseră.', 'The ones marked with a dotted green line were the ones you missed.');
+      else ans = `${L('Răspuns corect', 'Correct answer')}: <strong>${esc(correctText)}</strong>`;
+      const badT = pick(voice().bad); if (!EN) say(badT, 650);
+      footer('bad', { title: badT, text: (custom ? esc(custom) + '<br>' : '') + ans + (st.explain ? '<br><br>' + esc(st.explain) : '') + (again ? `<br><i>${L('Revenim la întrebare la final.', 'We\'ll come back to this question at the end.')}</i>` : '') });
     }
   }
 
   function next() { hush(); pos++; if (pos >= queue.length) return finish(); draw(); }
 
   function finish() {
-    const already = !!S.done[L.id];
+    const already = !!S.done[Lz.id];
     const perfect = mistakes === 0;
     const gain = already ? 5 : 10 + (perfect ? 5 : 0);
     S.xp += gain;
@@ -933,30 +982,30 @@ function openLesson(id) {
       const yk = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate();
       S.streak = S.lastDay === yk ? S.streak + 1 : 1; S.lastDay = today();
     }
-    if (!already) S.walkFrom = L.id;
-    S.done[L.id] = true; save(); updateStats();
-    if (!already) track('lectie_terminata', L.id);
-    const modFinished = !already && moduleDone(L.mi);
-    if (modFinished) track('modul_terminat', L.m.id);
+    if (!already) S.walkFrom = Lz.id;
+    S.done[Lz.id] = true; save(); updateStats();
+    if (!already) track('lectie_terminata', Lz.id);
+    const modFinished = !already && moduleDone(Lz.mi);
+    if (modFinished) track('modul_terminat', Lz.m.id);
     // chestionarul opțional apare o singură dată, după prima lecție
-    const askSurvey = !already && L.idx === 0 && !S.survey && !S.surveySkip;
+    const askSurvey = !already && Lz.idx === 0 && !S.survey && !S.surveySkip;
     const acc = graded ? Math.round(firstTry / graded * 100) : 100;
     $('#lbar').style.width = '100%';
     $('#phases').querySelectorAll('span').forEach(s => s.className = 'past');
     body.innerHTML = `<div class="l-in done-screen">
       <div class="done-av cheer">${avatarSVG(me)}</div>
-      <h2>${modFinished ? `Ai terminat modulul ${L.mi + 1}!` : 'Lecție terminată!'}</h2>
-      ${modFinished ? `<div class="badge" style="--mc:${L.m.color}"><div class="scene">${zoneScene(L.mi, L.m.color)}</div><b>${esc(L.m.zone || L.m.title)}</b><small>Zonă străbătută · insigna ${L.mi + 1} din ${M.length}</small></div>` : ''}
-      <p class="say"><b>${esc(me.name)}:</b> „${esc(modFinished ? voice().mod : voice().done)}”</p>
-      <div class="scores"><div class="score"><small>XP câștigat</small><b class="xp-c">+${gain}</b></div>
-      <div class="score"><small>Din prima încercare</small><b class="ok-c">${acc}%</b></div></div>
-      ${allDone() && !already ? '<p><b>Ai parcurs toată jungla. Certificatul tău e gata!</b></p>' : ''}
-      ${modFinished && L.mi === 2 ? `<div class="mini-cta"><p>Vrei să exersezi prompturile pe situații din munca ta, cu feedback de la un formator?</p><a class="btn small" href="${esc(COURSES_URL)}" target="_blank" rel="noopener" data-t="cursuri:modul3">Vezi cursurile practice</a></div>` : ''}
+      <h2>${modFinished ? L(`Ai terminat modulul ${Lz.mi + 1}!`, `You've finished module ${Lz.mi + 1}!`) : L('Lecție terminată!', 'Lesson complete!')}</h2>
+      ${modFinished ? `<div class="badge" style="--mc:${Lz.m.color}"><div class="scene">${zoneScene(Lz.mi, Lz.m.color)}</div><b>${esc(Lz.m.zone || Lz.m.title)}</b><small>${L(`Zonă străbătută · insigna ${Lz.mi + 1} din ${M.length}`, `Zone crossed · badge ${Lz.mi + 1} of ${M.length}`)}</small></div>` : ''}
+      <p class="say"><b>${esc(me.name)}:</b> ${L('„', '“')}${esc(modFinished ? voice().mod : voice().done)}”</p>
+      <div class="scores"><div class="score"><small>${L('XP câștigat', 'XP earned')}</small><b class="xp-c">+${gain}</b></div>
+      <div class="score"><small>${L('Din prima încercare', 'Right first time')}</small><b class="ok-c">${acc}%</b></div></div>
+      ${allDone() && !already ? `<p><b>${L('Ai parcurs toată jungla. Certificatul tău e gata!', 'You\'ve crossed the whole jungle. Your certificate is ready!')}</b></p>` : ''}
+      ${modFinished && Lz.mi === 2 ? `<div class="mini-cta"><p>${L('Vrei să exersezi prompturile pe situații din munca ta, cu feedback de la un formator?', 'Want to practise prompting on situations from your own work, with feedback from a trainer?')}</p><a class="btn small" href="${esc(COURSES_URL)}" target="_blank" rel="noopener" data-t="cursuri:modul3">${L('Vezi cursurile practice', 'See the hands-on courses')}</a></div>` : ''}
     </div>`;
-    foot.className = 'l-foot'; foot.innerHTML = `<div class="in"><div class="fb"></div><button class="btn" id="lgo">Continuă</button></div>`;
+    foot.className = 'l-foot'; foot.innerHTML = `<div class="in"><div class="fb"></div><button class="btn" id="lgo">${L('Continuă', 'Continue')}</button></div>`;
     $('#lgo').onclick = () => go(askSurvey ? '#/chestionar' : (allDone() && !already ? '#/certificat' : '#/drum'));
     $('#lgo').focus();
-    confetti(); SFX.done(modFinished); say(modFinished ? voice().mod : voice().done, modFinished ? 2600 : 1700);
+    confetti(); SFX.done(modFinished); if (!EN) say(modFinished ? voice().mod : voice().done, modFinished ? 2600 : 1700);
   }
 
   overlay.onkeydown = e => {
@@ -982,28 +1031,39 @@ function md(src) {
     return `<p>${inline(lines.join(' '))}</p>`;
   }).join('');
 }
-const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 function renderBlog() {
   const posts = POSTS.slice().sort((a, b) => b.date.localeCompare(a.date));
-  app.innerHTML = `<div class="page"><div class="map-head"><div><h1>Blog</h1><p>Idei scurte și practice despre AI, pentru oameni care nu sunt tehnicieni.</p></div></div>
+  app.innerHTML = `<div class="page"><div class="map-head"><div><h1>Blog</h1><p>${L('Idei scurte și practice despre AI, pentru oameni care nu sunt tehnicieni.', 'Short, practical ideas about AI for non-technical people.')}</p></div></div>
     <div class="posts">${posts.map(p => `<a class="post-card" href="#/blog/${esc(p.slug)}"><span class="tag">${esc(p.tag || 'AI')}</span><span class="meta">${fmtDate(p.date)}</span>
-      <h3>${esc(p.title)}</h3><p>${esc(p.excerpt || '')}</p></a>`).join('') || '<p>Primele articole apar în curând.</p>'}</div></div>`;
+      <h3>${esc(p.title)}</h3><p>${esc(p.excerpt || '')}</p></a>`).join('') || `<p>${L('Primele articole apar în curând.', 'The first articles are coming soon.')}</p>`}</div></div>`;
   window.scrollTo(0, 0);
 }
 function renderPost(slug) {
   const p = POSTS.find(x => x.slug === slug);
   if (!p) return go('#/blog');
   document.title = p.title + ' · EvoTrainHub';
-  app.innerHTML = `<article class="page"><a class="back" href="#/blog">${I.left.replace('<svg', '<svg width="18" height="18"')} Toate articolele</a>
+  app.innerHTML = `<article class="page"><a class="back" href="#/blog">${I.left.replace('<svg', '<svg width="18" height="18"')} ${L('Toate articolele', 'All articles')}</a>
     <div class="prose"><p class="meta" style="margin-top:18px"><span class="tag">${esc(p.tag || 'AI')}</span>${fmtDate(p.date)}</p><h1>${esc(p.title)}</h1>${md(p.body)}</div>
-    ${S.avatar ? '' : `<p><a class="btn" href="#/ghid" data-t="start:blog">Încearcă gratuit „${esc(C.APP_NAME)}”</a></p>`}
+    ${S.avatar ? '' : `<p><a class="btn" href="#/ghid" data-t="start:blog">${L(`Încearcă gratuit „${esc(C.APP_NAME)}”`, `Try “${esc(C.APP_NAME)}” for free`)}</a></p>`}
     ${ctaBox('blog')}</article>`;
   window.scrollTo(0, 0);
 }
 
 /* ---------------- despre + confidențialitate ---------------- */
 function renderAbout() {
-  app.innerHTML = `<div class="page prose"><h1>Despre „${esc(C.APP_NAME)}”</h1>
+  app.innerHTML = EN ? `<div class="page prose"><h1>About “${esc(C.APP_NAME)}”</h1>
+    <p>This app was created by <b>EvoTrainHub</b>, a team that runs training programmes in artificial intelligence and compliance for public institutions and companies.</p>
+    <p>We built it free of charge for people who are just starting to use AI. We explain, without jargon, what AI is, how to work with it, where it makes mistakes and how to protect your data. The last module gives a short overview of the European rules in the AI Act.</p>
+    <h2>For organisations</h2>
+    <p>Article 4 of the EU AI Act requires organisations that use AI to take measures to ensure a sufficient level of AI literacy among their staff. We can adapt this learning path, or a complete programme, to your sector.</p>
+    <p>Write to us at <a href="mailto:${esc(C.CONTACT_EMAIL)}">${esc(C.CONTACT_EMAIL)}</a>.</p>
+    ${authorBox('despre')}
+    <h2>Put the app on your phone</h2>
+    <p>You can install it like any other app, without an app store. It works offline too, and your progress stays on your device.</p>
+    <p>${installBtn() || '<i>The app is already installed on this device.</i>'}</p>
+    ${ctaBox('despre')}</div>`
+  : `<div class="page prose"><h1>Despre „${esc(C.APP_NAME)}”</h1>
     <p>Aplicația e creată de <b>EvoTrainHub</b>, o echipă care organizează programe de formare în inteligență artificială și conformitate pentru instituții publice și companii.</p>
     <p>Am construit-o gratuit, pentru oamenii care încep acum să folosească AI. Explicăm fără jargon ce este AI-ul, cum lucrezi cu el, unde greșește și cum îți protejezi datele. Ultimul modul explică pe scurt regulile europene din AI Act.</p>
     <h2>Pentru organizații</h2>
@@ -1017,7 +1077,25 @@ function renderAbout() {
   window.scrollTo(0, 0);
 }
 function renderPrivacy() {
-  app.innerHTML = `<div class="page prose"><h1>Confidențialitate</h1>
+  app.innerHTML = EN ? `<div class="page prose"><h1>Privacy</h1>
+    <p><b>Data controller:</b> ${esc(C.OPERATOR)}. Contact: <a href="mailto:${esc(C.CONTACT_EMAIL)}">${esc(C.CONTACT_EMAIL)}</a>.</p>
+    <h2>What data we collect and why</h2>
+    <ul>
+      <li><b>The optional questionnaire</b> after the first lesson (your sector, field, how often you use AI, what interests you) is anonymous. We don't ask for your name and we don't link your answers to your e-mail address. We use them only for statistics, to create more relevant materials. You can skip it.</li>
+      <li><b>Your e-mail address</b> is optional. If you leave it after the first module, we use it to send you a single welcome e-mail with the app link. All modules remain available without it.</li>
+      <li><b>Announcements about courses and AI news</b> are sent only if you tick that option separately, or choose to receive news at the end. The tick box isn't required to use the app. You can unsubscribe at any time, from any message or by writing to us.</li>
+      <li><b>Your progress</b> (completed lessons, points) stays only in your browser. We don't receive it. We also keep your e-mail address there, so you don't have to type it again.</li>
+      <li><b>Anonymous statistics:</b> without any name, e-mail or identifier, we count how many people open the app for the first time, how many start and finish each lesson and module, how many reach the certificate, which language they use and how often the course links are opened. We don't use cookies or external analytics services.</li>
+      <li><b>The name on the certificate</b> is used only in your browser to generate the image. We don't receive it.</li>
+    </ul>
+    <h2>Legal basis and retention</h2>
+    <p>For the welcome e-mail: performance of the service you requested. For announcements: your consent, which you can withdraw at any time. We keep your address ${esc(C.RETENTION_EN || 'until you withdraw your consent, or for at most 3 years after your last interaction')}.</p>
+    <h2>Where the data is stored</h2>
+    <p>Answers and addresses are stored in a Google document (Google Workspace) with restricted access. We don't sell your data or share it with other companies.</p>
+    <h2>Your rights</h2>
+    <p>Under the GDPR, you have the right to access, rectify or erase your data, to restrict processing, to data portability and to object to processing. Write to us at the address above. You can also lodge a complaint with the Romanian data protection authority (ANSPDCP) or with the authority in your own EU country.</p>
+    <p class="fine">To delete your progress from this device: <button class="link" id="reset">delete local progress</button></p></div>`
+  : `<div class="page prose"><h1>Confidențialitate</h1>
     <p><b>Operator:</b> ${esc(C.OPERATOR)}. Contact: <a href="mailto:${esc(C.CONTACT_EMAIL)}">${esc(C.CONTACT_EMAIL)}</a>.</p>
     <h2>Ce date colectăm și de ce</h2>
     <ul>
@@ -1035,7 +1113,7 @@ function renderPrivacy() {
     <h2>Drepturile tale</h2>
     <p>Ai dreptul să ceri acces la date, rectificarea sau ștergerea lor, restricționarea prelucrării, portabilitatea și să te opui prelucrării. Scrie-ne la adresa de mai sus. Poți depune și plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP).</p>
     <p class="fine">Dacă vrei să ștergi progresul de pe acest dispozitiv: <button class="link" id="reset">șterge progresul local</button></p></div>`;
-  $('#reset').onclick = () => { if (confirm('Ștergi progresul de pe acest dispozitiv? Nu poate fi recuperat.')) { localStorage.removeItem(KEY); S = defaults(); S.counted = true; save(); updateStats(); toast('Progres șters.'); go('#/'); } };
+  $('#reset').onclick = () => { if (confirm(L('Ștergi progresul de pe acest dispozitiv? Nu poate fi recuperat.', 'Delete your progress from this device? It can\'t be recovered.'))) { localStorage.removeItem(KEY); S = defaults(); S.counted = true; save(); updateStats(); toast(L('Progres șters.', 'Progress deleted.')); go('#/'); } };
   window.scrollTo(0, 0);
 }
 
@@ -1043,7 +1121,7 @@ function renderPrivacy() {
 function renderCert() {
   if (!allDone()) {
     const left = ALL.filter(l => !S.done[l.id]).length;
-    app.innerHTML = `<div class="page cert-wrap"><h1 class="sec" style="font-size:28px">Certificatul tău</h1><p>Mai ai ${left} ${left === 1 ? 'lecție' : 'lecții'} până la certificat.</p><a class="btn" href="#/drum">Înapoi la drum</a></div>`;
+    app.innerHTML = `<div class="page cert-wrap"><h1 class="sec" style="font-size:28px">${L('Certificatul tău', 'Your certificate')}</h1><p>${L(`Mai ai ${left} ${left === 1 ? 'lecție' : 'lecții'} până la certificat.`, `${left} ${left === 1 ? 'lesson' : 'lessons'} to go until your certificate.`)}</p><a class="btn" href="#/drum">${L('Înapoi la drum', 'Back to the path')}</a></div>`;
     return;
   }
   if (!S.certNo) {
@@ -1053,23 +1131,23 @@ function renderCert() {
     track('certificat');
   }
   const signer = C.CERT_SIGNER_NAME || 'Ruxandra Boghian';
-  const signerTitle = C.CERT_SIGNER_TITLE || 'Conf. univ. dr. habil. Ruxandra Boghian';
-  const signerRole = C.CERT_SIGNER_ROLE || 'Fondator EvoTrainHub';
+  const signerTitle = L(C.CERT_SIGNER_TITLE || 'Conf. univ. dr. habil. Ruxandra Boghian', C.CERT_SIGNER_TITLE_EN || 'Assoc. Prof. Ruxandra Boghian, PhD, Habil.');
+  const signerRole = L(C.CERT_SIGNER_ROLE || 'Fondator EvoTrainHub', C.CERT_SIGNER_ROLE_EN || 'Founder, EvoTrainHub');
   const showNl = !S.mkt && !S.nlDone;
-  app.innerHTML = `<div class="cert-wrap"><h1 class="sec" style="font-size:28px;margin-top:10px">Certificatul tău de parcurgere</h1>
-    <p class="cert-note">Certificatul atestă parcurgerea programului introductiv „${esc(C.APP_NAME)}”. Nu este un certificat de calificare profesională.</p>
-    <p style="color:var(--muted);margin:0">Scrie numele exact cum vrei să apară. Numele rămâne pe dispozitivul tău, nu îl primim.</p>
-    <label class="field"><span>Nume și prenume</span><input id="cName" maxlength="60" autocomplete="name" value="${esc(S.certName || '')}"></label>
-    <canvas id="cv" width="1600" height="1130" aria-label="Previzualizare certificat"></canvas>
-    <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn" id="dl">Descarcă certificatul (PNG)</button><a class="btn ghost" href="#/drum">Înapoi la drum</a><button class="btn ghost" id="shareApp">Trimite unui coleg</button></div>
+  app.innerHTML = `<div class="cert-wrap"><h1 class="sec" style="font-size:28px;margin-top:10px">${L('Certificatul tău de parcurgere', 'Your certificate of completion')}</h1>
+    <p class="cert-note">${L(`Certificatul atestă parcurgerea programului introductiv „${esc(C.APP_NAME)}”. Nu este un certificat de calificare profesională.`, `This certificate confirms completion of the introductory programme “${esc(C.APP_NAME)}”. It is not a professional qualification.`)}</p>
+    <p style="color:var(--muted);margin:0">${L('Scrie numele exact cum vrei să apară. Numele rămâne pe dispozitivul tău, nu îl primim.', 'Type your name exactly as you want it to appear. It stays on your device; we don\'t receive it.')}</p>
+    <label class="field"><span>${L('Nume și prenume', 'Full name')}</span><input id="cName" maxlength="60" autocomplete="name" value="${esc(S.certName || '')}"></label>
+    <canvas id="cv" width="1600" height="1130" aria-label="${L('Previzualizare certificat', 'Certificate preview')}"></canvas>
+    <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn" id="dl">${L('Descarcă certificatul (PNG)', 'Download certificate (PNG)')}</button><a class="btn ghost" href="#/drum">${L('Înapoi la drum', 'Back to the path')}</a><button class="btn ghost" id="shareApp">${L('Trimite unui coleg', 'Send to a colleague')}</button></div>
     ${showNl ? `<section class="nl-card" id="nl">
-      <h3>Rămâi la curent cu noutățile din AI</h3>
-      <p>Vrei să primești de la EvoTrainHub, pe e-mail, noutăți despre cursurile noastre și despre schimbările importante din domeniul inteligenței artificiale? Te poți dezabona oricând, din orice mesaj.</p>
-      <label class="field"><span>Adresa de e-mail</span><input type="email" id="nlEmail" autocomplete="email" inputmode="email" value="${esc(S.emailAddr || '')}"></label>
+      <h3>${L('Rămâi la curent cu noutățile din AI', 'Stay up to date with AI news')}</h3>
+      <p>${L('Vrei să primești de la EvoTrainHub, pe e-mail, noutăți despre cursurile noastre și despre schimbările importante din domeniul inteligenței artificiale? Te poți dezabona oricând, din orice mesaj.', 'Would you like to receive e-mails from EvoTrainHub about our courses and important developments in artificial intelligence? You can unsubscribe at any time, from any message.')}</p>
+      <label class="field"><span>${L('Adresa de e-mail', 'E-mail address')}</span><input type="email" id="nlEmail" autocomplete="email" inputmode="email" value="${esc(S.emailAddr || '')}"></label>
       <input type="text" id="nlHp" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <p class="fine" id="nlTxt">Apăsând „Da, vreau noutățile”, ești de acord să primești de la EvoTrainHub e-mailuri despre cursuri și noutăți din domeniul AI. Detalii în <a href="#/confidentialitate">politica de confidențialitate</a>.</p>
+      <p class="fine" id="nlTxt">${L('Apăsând „Da, vreau noutățile”, ești de acord să primești de la EvoTrainHub e-mailuri despre cursuri și noutăți din domeniul AI. Detalii în <a href="#/confidentialitate">politica de confidențialitate</a>.', 'By clicking “Yes, send me news”, you agree to receive e-mails from EvoTrainHub about courses and AI news. Details in our <a href="#/confidentialitate">privacy policy</a>.')}</p>
       <p class="err" id="nlErr" role="alert"></p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><button class="btn" id="nlYes">Da, vreau noutățile</button><button class="link" id="nlNo">Nu, mulțumesc</button></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><button class="btn" id="nlYes">${L('Da, vreau noutățile', 'Yes, send me news')}</button><button class="link" id="nlNo">${L('Nu, mulțumesc', 'No, thanks')}</button></div>
     </section>` : ''}
     ${authorBox('certificat')}
     ${ctaBox('certificat')}</div>`;
@@ -1080,7 +1158,7 @@ function renderCert() {
   if (sigOk) sig.src = SIG_SRC;
   const F = 'Lexend, system-ui, sans-serif', SCRIPT = '"Great Vibes", "Segoe Script", cursive';
   const draw = () => {
-    const name = $('#cName').value.trim() || 'Numele tău';
+    const name = $('#cName').value.trim() || L('Numele tău', 'Your name');
     const W = 1600, H = 1130;
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#E1F4E8'; ctx.fillRect(0, 0, W, 14); ctx.fillRect(0, H - 14, W, 14);
@@ -1088,24 +1166,24 @@ function renderCert() {
     ctx.strokeStyle = '#22A55B'; ctx.lineWidth = 1.5; ctx.strokeRect(64, 64, W - 128, H - 128);
     if (logoOk && logo.complete && logo.naturalWidth) ctx.drawImage(logo, W / 2 - 75, 100, 150, 150);
     ctx.textAlign = 'center'; ctx.fillStyle = '#0E6B4F';
-    ctx.font = `600 62px ${F}`; ctx.fillText('Certificat de parcurgere', W / 2, 330);
-    ctx.fillStyle = '#5A7568'; ctx.font = `400 30px ${F}`; ctx.fillText('Se acordă', W / 2, 410);
+    ctx.font = `600 62px ${F}`; ctx.fillText(L('Certificat de parcurgere', 'Certificate of Completion'), W / 2, 330);
+    ctx.fillStyle = '#5A7568'; ctx.font = `400 30px ${F}`; ctx.fillText(L('Se acordă', 'Awarded to'), W / 2, 410);
     let size = 84; ctx.font = `600 ${size}px ${F}`;
     while (ctx.measureText(name).width > W - 320 && size > 40) { size -= 4; ctx.font = `600 ${size}px ${F}`; }
     ctx.fillStyle = '#12332A'; ctx.fillText(name, W / 2, 510);
     ctx.strokeStyle = '#FFC23D'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(W / 2 - 260, 545); ctx.lineTo(W / 2 + 260, 545); ctx.stroke();
     ctx.fillStyle = '#12332A'; ctx.font = `400 32px ${F}`;
-    ctx.fillText(`pentru parcurgerea programului introductiv „${C.APP_NAME}”`, W / 2, 620);
+    ctx.fillText(L(`pentru parcurgerea programului introductiv „${C.APP_NAME}”`, `for completing the introductory programme “${C.APP_NAME}”`), W / 2, 620);
     ctx.fillStyle = '#5A7568'; ctx.font = `400 25px ${F}`;
-    ctx.fillText('7 module și 28 de lecții de alfabetizare în domeniul inteligenței artificiale:', W / 2, 675);
-    ctx.fillText('noțiuni de bază, formularea prompturilor, utilizare la birou, verificarea informațiilor,', W / 2, 712);
-    ctx.fillText('protecția datelor și Regulamentul (UE) 2024/1689 (AI Act).', W / 2, 749);
+    ctx.fillText(L('7 module și 28 de lecții de alfabetizare în domeniul inteligenței artificiale:', '7 modules and 28 lessons in artificial intelligence literacy:'), W / 2, 675);
+    ctx.fillText(L('noțiuni de bază, formularea prompturilor, utilizare la birou, verificarea informațiilor,', 'core concepts, writing prompts, using AI at work, fact-checking,'), W / 2, 712);
+    ctx.fillText(L('protecția datelor și Regulamentul (UE) 2024/1689 (AI Act).', 'data protection and Regulation (EU) 2024/1689 (the AI Act).'), W / 2, 749);
     // stânga: data și numărul
-    const date = new Date(S.certDate + 'T12:00:00').toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' });
+    const date = new Date(S.certDate + 'T12:00:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
     ctx.textAlign = 'left'; ctx.fillStyle = '#12332A'; ctx.font = `600 26px ${F}`; ctx.fillText(date, 170, 940);
     ctx.strokeStyle = '#9DB5A8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(170, 958); ctx.lineTo(560, 958); ctx.stroke();
-    ctx.fillStyle = '#5A7568'; ctx.font = `400 21px ${F}`; ctx.fillText('Data finalizării', 170, 990);
-    ctx.fillText('Nr. ' + S.certNo, 170, 1022);
+    ctx.fillStyle = '#5A7568'; ctx.font = `400 21px ${F}`; ctx.fillText(L('Data finalizării', 'Date of completion'), 170, 990);
+    ctx.fillText(L('Nr. ', 'No. ') + S.certNo, 170, 1022);
     // dreapta: semnătura
     const R = W - 170, sx = R - 390;
     if (sigOk && sig.complete && sig.naturalWidth) {
@@ -1126,30 +1204,63 @@ function renderCert() {
   $('#shareApp').onclick = shareApp;
   $('#cName').oninput = () => { S.certName = $('#cName').value; save(); draw(); };
   $('#dl').onclick = () => {
-    if (!$('#cName').value.trim()) { toast('Scrie întâi numele.'); $('#cName').focus(); return; }
-    const done = blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'certificat-parcurgere-ai-pas-cu-pas.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    if (!$('#cName').value.trim()) { toast(L('Scrie întâi numele.', 'Type your name first.')); $('#cName').focus(); return; }
+    const done = blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = L('certificat-parcurgere-ai-alfabet.png', 'ai-alfabet-certificate-of-completion.png'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
     try { cv.toBlob(b => b ? done(b) : fail()); } catch { fail(); }
-    function fail() { logoOk = false; sigOk = false; draw(); try { cv.toBlob(b => b && done(b)); } catch { toast('Descărcarea nu a mers. Încearcă din alt browser.'); } }
+    function fail() { logoOk = false; sigOk = false; draw(); try { cv.toBlob(b => b && done(b)); } catch { toast(L('Descărcarea nu a mers. Încearcă din alt browser.', 'The download didn\'t work. Try another browser.')); } }
   };
   if (showNl) {
     $('#nlNo').onclick = () => { S.nlDone = true; save(); $('#nl').remove(); };
     $('#nlYes').onclick = () => {
       const email = $('#nlEmail').value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('#nlErr').textContent = 'Verifică adresa de e-mail. Pare incompletă.'; return; }
-      const btn = $('#nlYes'); btn.disabled = true; btn.textContent = 'Se trimite…'; $('#nlErr').textContent = '';
-      sendConfirmed({ type: 'email', email, marketing: true, consentText: $('#nlTxt').textContent.trim(), source: 'certificat-newsletter', hp: $('#nlHp').value }).then(ok => {
-        if (!ok) { btn.disabled = false; btn.textContent = 'Da, vreau noutățile'; $('#nlErr').textContent = 'Nu am putut înregistra adresa. Verifică conexiunea la internet și încearcă din nou.'; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('#nlErr').textContent = L('Verifică adresa de e-mail. Pare incompletă.', 'Please check the e-mail address. It looks incomplete.'); return; }
+      const btn = $('#nlYes'); btn.disabled = true; btn.textContent = L('Se trimite…', 'Sending…'); $('#nlErr').textContent = '';
+      sendConfirmed({ type: 'email', email, marketing: true, consentText: $('#nlTxt').textContent.trim(), source: EN ? 'certificat-newsletter-en' : 'certificat-newsletter', lang: LANG, hp: $('#nlHp').value }).then(ok => {
+        if (!ok) { btn.disabled = false; btn.textContent = L('Da, vreau noutățile', 'Yes, send me news'); $('#nlErr').textContent = L('Nu am putut înregistra adresa. Verifică conexiunea la internet și încearcă din nou.', 'We couldn\'t save your address. Check your internet connection and try again.'); return; }
         S.mkt = true; S.nlDone = true; S.emailAddr = email; save();
-        $('#nl').innerHTML = '<h3>Mulțumim!</h3><p>Te-ai abonat la noutățile EvoTrainHub. Te poți dezabona oricând, din orice mesaj primit.</p>';
+        $('#nl').innerHTML = L('<h3>Mulțumim!</h3><p>Te-ai abonat la noutățile EvoTrainHub. Te poți dezabona oricând, din orice mesaj primit.</p>', '<h3>Thank you!</h3><p>You\'ve subscribed to EvoTrainHub news. You can unsubscribe at any time, from any message.</p>');
       });
     };
   }
   try { if (!sessionStorage.getItem('certConfetti')) { sessionStorage.setItem('certConfetti', '1'); confetti(); } } catch {}
 }
 
+/* ---------------- limba: textele statice din index.html și butonul RO/EN ---------------- */
+function initLang() {
+  const set = (sel, txt, attr) => { const e = $(sel); if (!e) return; if (attr) e.setAttribute(attr, txt); else e.innerHTML = txt; };
+  if (EN) {
+    set('.brand small', 'by EvoTrainHub');
+    set('.nav', 'Navigation', 'aria-label');
+    set('.nav a[data-r="drum"]', 'My path'); set('.nav a[data-r="despre"]', 'About'); set('.nav .nav-ext', 'AI courses');
+    set('.stat.xp', 'XP points', 'title'); set('.stat.xp .sr', ' points'); set('.stat.fire', 'Days in a row', 'title'); set('.stat.fire .sr', ' days in a row');
+    set('footer a[href="#/confidentialitate"]', 'Privacy'); set('footer a[data-t="cursuri:subsol"]', 'AI courses');
+    set('#gTitle', 'You\'ve finished the first module!');
+    set('#gForm > p:first-of-type', 'Would you like the app link by e-mail, so it\'s easy to find when you come back? Leave your address and we\'ll send you a single welcome message. It\'s optional: you can carry on without it.');
+    set('#gForm .field span', 'E-mail address');
+    set('#gMktTxt', 'Yes, I\'d like to receive announcements from EvoTrainHub about new AI courses and materials. I can unsubscribe at any time.');
+    set('#gForm .fine', 'The announcements box is optional. Without it, you only receive the welcome e-mail. Details in our <a id="gPriv" href="#/confidentialitate">privacy policy</a>.');
+    set('#gForm button[type=submit]', 'Send me the link'); set('#gLater', 'Continue without e-mail');
+    set('#iosT', 'Put the app on your phone\'s home screen'); set('#iosOk', 'Got it');
+  }
+  const top = $('.top-in'); if (!top) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'lang-btn'; b.id = 'langBtn';
+  b.textContent = EN ? 'RO' : 'EN';
+  b.setAttribute('aria-label', EN ? 'Schimbă limba în română' : 'Switch language to English');
+  b.title = b.getAttribute('aria-label');
+  b.onclick = () => {
+    const to = EN ? 'ro' : 'en';
+    try { localStorage.setItem(window.LANG_KEY || 'evotrainhub.aialfabet.lang', to); } catch {}
+    track('limba', to);
+    setTimeout(() => location.reload(), 120);
+  };
+  top.insertBefore(b, top.querySelector('.stat'));
+}
+
 /* ---------------- pornire ---------------- */
+initLang();
 initGate();
-if (!S.counted) { S.counted = true; S.src = detectSource(); save(); track('prima_vizita', S.src); }
+if (!S.counted) { S.counted = true; S.src = detectSource(); save(); track('prima_vizita', S.src); if (EN) track('limba', 'en-prima-vizita'); }
 cleanUrl();
 initInApp(); initFooter();
 route();
